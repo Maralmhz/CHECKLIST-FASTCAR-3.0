@@ -23,9 +23,10 @@
     acoes.id = "acoesOrcamentoRapido";
     acoes.className = "action-buttons";
     acoes.style.display = "none";
-    acoes.innerHTML = '<button type="button" class="btn-success" id="btnSalvarOrcamentoRapido">💾 Salvar orçamento</button><button type="button" class="btn-secondary" onclick="voltarInicioFastCar()">↩ Voltar ao início</button>';
+    acoes.innerHTML = '<button type="button" class="btn-primary" id="btnPdfOrcamentoRapido">🖨️ Imprimir / salvar PDF</button><button type="button" class="btn-success" id="btnSalvarOrcamentoRapido">💾 Salvar orçamento</button><button type="button" class="btn-secondary" onclick="voltarInicioFastCar()">↩ Voltar ao início</button>';
     (bloco || aba.querySelector(".content")).appendChild(acoes);
     document.getElementById("btnSalvarOrcamentoRapido").addEventListener("click", salvarOrcamentoIndependente);
+    document.getElementById("btnPdfOrcamentoRapido").addEventListener("click", imprimirOrcamentoRapido);
     const copy = document.createElement("div");
     copy.className = "fastcar-copy-actions";
     copy.innerHTML = '<button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'peca\')">📋 Copiar peças</button><button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'servico\')">📋 Copiar serviços</button>';
@@ -72,6 +73,24 @@
     }
   };
 
+  function imprimirOrcamentoRapido() {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de imprimir."); return; }
+    const w = window.open("", "_blank");
+    if (!w) { alert("Permita a abertura de janelas para imprimir o orçamento."); return; }
+    const cfg = window.OFICINA_CONFIG || {};
+    w.document.open();
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Orçamento</title><style>body{font:14px Arial;padding:28px;color:#222}header{border-bottom:3px solid #2456a6;padding-bottom:14px;margin-bottom:22px}table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.valor{text-align:right}.total{text-align:right;font-size:22px;font-weight:bold;border-top:2px solid #222;padding-top:14px}</style></head><body><header><h1 id="oficina"></h1><p id="contato"></p><h2>ORÇAMENTO</h2><p id="data"></p></header><p>Cliente: <span id="cliente"></span></p><p>Veículo: <span id="modelo"></span> | Placa: <span id="placa"></span></p><p>Chassi: <span id="chassi"></span></p><h3>PEÇAS</h3><table><tbody id="pecas"></tbody></table><h3>MÃO DE OBRA / SERVIÇOS</h3><table><tbody id="servicos"></tbody></table><div class="total" id="total"></div><p style="margin-top:45px;text-align:center;color:#777">Orçamento sujeito à confirmação pela oficina.</p></body></html>');
+    w.document.close();
+    const set = (id, value) => { w.document.getElementById(id).textContent = value || "Não informado"; };
+    set("oficina", cfg.nome || "OFICINA"); set("contato", [cfg.endereco, cfg.telefone].filter(Boolean).join(" | "));
+    set("data", "Emitido em " + new Date().toLocaleString("pt-BR"));
+    set("cliente", document.getElementById("orcCliente").value); set("modelo", document.getElementById("orcModelo").value);
+    set("placa", document.getElementById("orcPlaca").value); set("chassi", document.getElementById("orcChassi").value);
+    const addRows = (id, itens) => { const body = w.document.getElementById(id); itens.forEach(item => { const tr = w.document.createElement("tr"); const desc = w.document.createElement("td"); const valor = w.document.createElement("td"); desc.textContent = item.descricao; valor.textContent = moeda(item.valor); valor.className = "valor"; tr.append(desc, valor); body.appendChild(tr); }); };
+    addRows("pecas", itensOrcamento.filter(i => i.tipo === "peca")); addRows("servicos", itensOrcamento.filter(i => i.tipo === "servico"));
+    set("total", "TOTAL GERAL: " + moeda(total(itensOrcamento)));
+    w.focus(); w.print();
+  }
   async function salvarOrcamentoIndependente() {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione pelo menos uma peça ou serviço antes de salvar."); return; }
     const agora = new Date().toISOString();

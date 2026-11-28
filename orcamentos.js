@@ -139,15 +139,55 @@
     const w = window.open("", "_blank");
     if (!w) { alert("Permita a abertura de janelas para abrir a folha de peças e serviços."); return; }
     w.document.open(); w.document.write(dados.html); w.document.close();
-    w.document.getElementById("baixarFolha").addEventListener("click", () => window.baixarFolhaPecasServicos());
-    w.document.getElementById("compartilharFolha").addEventListener("click", () => window.compartilharFolhaPecasServicos());
+    // As ações são executadas dentro da própria janela aberta para preservar
+    // a ativação do clique exigida por navigator.share e pelo clipboard.
+    w.document.getElementById("baixarFolha").addEventListener("click", () => {
+      const blob = new w.Blob([dados.html], { type: "text/html;charset=utf-8" });
+      const url = w.URL.createObjectURL(blob);
+      const a = w.document.createElement("a");
+      a.href = url;
+      a.download = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
+      w.document.body.appendChild(a); a.click(); a.remove();
+      w.setTimeout(() => w.URL.revokeObjectURL(url), 1000);
+    });
+    w.document.getElementById("compartilharFolha").addEventListener("click", async () => {
+      const nome = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
+      try {
+        if (w.navigator.share) {
+          const arquivo = new w.File([dados.html], nome, { type: "text/html" });
+          if (!w.navigator.canShare || w.navigator.canShare({ files: [arquivo] })) {
+            await w.navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto, files: [arquivo] });
+          } else {
+            await w.navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto });
+          }
+        } else {
+          await w.navigator.clipboard.writeText(dados.texto);
+          w.alert("Compartilhamento direto indisponível. A relação foi copiada; cole no WhatsApp ou outro aplicativo.");
+        }
+      } catch (e) {
+        if (e.name !== "AbortError") {
+          try {
+            await w.navigator.clipboard.writeText(dados.texto);
+            w.alert("Não foi possível abrir o compartilhamento. A relação foi copiada para você enviar.");
+          } catch (_) {
+            w.alert("Não foi possível compartilhar automaticamente. Use Baixar página ou copie as listas.");
+          }
+        }
+      }
+    });
     const copiarLista = async tipo => {
       const lista = (itensOrcamento || []).filter(i => i.tipo === tipo);
       const titulo = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
       if (!lista.length) { w.alert("Não há " + titulo.toLowerCase() + " cadastrados."); return; }
       const conteudo = [titulo, ...lista.map(i => i.descricao + " — " + moeda(i.valor)), "", "TOTAL: " + moeda(total(lista))].join("\\n");
       try { await w.navigator.clipboard.writeText(conteudo); w.alert("Lista de " + titulo.toLowerCase() + " copiada!"); }
-      catch (_) { w.alert("Não foi possível copiar automaticamente neste navegador."); }
+      catch (_) {
+        const campo = w.document.createElement("textarea");
+        campo.value = conteudo; campo.style.position = "fixed"; campo.style.opacity = "0";
+        w.document.body.appendChild(campo); campo.select();
+        const ok = w.document.execCommand("copy"); campo.remove();
+        w.alert(ok ? "Lista de " + titulo.toLowerCase() + " copiada!" : "Não foi possível copiar neste navegador.");
+      }
     };
     w.document.getElementById("copiarPecasPdf").addEventListener("click", () => copiarLista("peca"));
     w.document.getElementById("copiarServicosPdf").addEventListener("click", () => copiarLista("servico"));

@@ -132,6 +132,7 @@
         }
         card.appendChild(acoes); destino.appendChild(card);
       });
+      if (!window.__fastcarOrcamentosNuvemConsultados) { window.__fastcarOrcamentosNuvemConsultados = true; import('./firebase_app.js').then(m => m.buscarOrcamentosNuvem ? m.buscarOrcamentosNuvem() : []).then(nuvem => { const locais = ler('orcamentos'); const mapa = new Map(locais.map(x => [String(x.id), x])); let alterou = false; (nuvem || []).forEach(x => { const atual = mapa.get(String(x.id)); if (!atual || new Date(x.atualizado_em || x.data_criacao) > new Date(atual.atualizado_em || atual.data_criacao)) { mapa.set(String(x.id), x); alterou = true; } }); if (alterou) { gravar('orcamentos', Array.from(mapa.values())); window.carregarHistorico(); } }).catch(e => console.warn('Falha ao sincronizar orçamentos da nuvem:', e)); }
     };
   }
 

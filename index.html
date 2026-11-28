@@ -44,6 +44,7 @@
             <div class="header-badge">v3.1 PRO</div>
         </div>
 <section id='telaInicialFastCar' class='content'><div class='section-title'>COMO DESEJA COMEÇAR?</div><div class='fastcar-start-grid'><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(0)'><strong>📋 CHECKLIST COMPLETO</strong><small>Identificação, inspeção, cliente, peças e serviços.</small></button><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(1)'><strong>💰 SOMENTE ORÇAMENTO</strong><small>Cadastre peças e mão de obra sem preencher a inspeção.</small></button></div></section><div class="tabs" style="display:none;">
+    <button class="tab-button" onclick="voltarInicioFastCar()">⌂ Início</button>
     <button class="tab-button" onclick="switchTab('novo-checklist')">➕ Novo Checklist</button>
     <button class="tab-button" onclick="switchTab('orcamento')">💰 Peças & Serviços</button>
     <button class="tab-button" onclick="switchTab('fotos')">📸 Fotos</button>
@@ -378,6 +379,7 @@
         <div id="orcamento" class="tab-content">
             <div class="content">
                 <div class="section-title">💰 PEÇAS & SERVIÇOS</div>
+                <p class="fastcar-budget-hint">Você pode lançar peças e serviços aqui tanto no checklist completo quanto no orçamento rápido.</p>
 
                 <!-- RESUMO FIXO DO VEÍCULO TAMBÉM NA ABA DE PEÇAS -->
                 <div class="veiculo-resumo" id="resumoVeiculoOrcamento">

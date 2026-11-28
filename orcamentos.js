@@ -70,41 +70,49 @@
   };
 
   function obterCabecalhoOriginal() {
-    const original = document.querySelector(".header");
+    const original = document.getElementById("template-cabecalho");
     if (!original) return "";
     const clone = original.cloneNode(true);
-    clone.querySelector(".status-sync")?.remove();
-    clone.querySelector(".header-badge")?.remove();
-    const logoOriginal = original.querySelector("#logo-oficina");
-    const logoClone = clone.querySelector("#logo-oficina");
-    const logoSrc = logoOriginal?.currentSrc || logoOriginal?.src || "";
-    if (logoClone && logoSrc) logoClone.setAttribute("src", logoSrc);
+    const logoOriginal = document.getElementById("logoResumo") || document.getElementById("logo-oficina");
+    const logoClone = clone.querySelector("#logoResumo");
+    const src = logoOriginal?.currentSrc || logoOriginal?.src || "";
+    if (logoClone && src) logoClone.setAttribute("src", src);
     return clone.outerHTML;
   }
 
   function dadosFolhaPecasServicos() {
     const valor = id => (document.getElementById(id)?.value || "").trim();
-    const cfg = window.OFICINA_CONFIG || {};
-    const logoOficina = document.getElementById("logo-oficina");
-    const logoSrc = logoOficina?.currentSrc || logoOficina?.src || "";
-    const cabecalhoOriginal = obterCabecalhoOriginal();
     const pecas = (itensOrcamento || []).filter(i => i.tipo === "peca");
     const servicos = (itensOrcamento || []).filter(i => i.tipo === "servico");
     const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
-    const linhas = (lista) => lista.length
-      ? lista.map(i => '<tr><td>' + esc(i.descricao) + '</td><td class="valor">' + moeda(i.valor) + '</td></tr>').join("")
-      : '<tr><td colspan="2" class="vazio">Nenhum item informado</td></tr>';
+    const linhas = lista => lista.length
+      ? lista.map(i => '<tr><td>' + esc(i.descricao) + '</td><td>' + moeda(i.valor) + '</td></tr>').join("")
+      : '<tr><td colspan="2">Nenhum item informado</td></tr>';
     const cliente = valor("orcCliente") || valor("nome_cliente") || "Não informado";
     const placa = (valor("orcPlaca") || valor("placa")).toUpperCase() || "Não informada";
     const modelo = valor("orcModelo") || valor("modelo") || "Não informado";
-    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento");
+    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento") || "Não informado";
     const data = new Date().toLocaleDateString("pt-BR");
     const totalPecas = total(pecas), totalServicos = total(servicos);
-    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' + esc(placa) + '</title><style>*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#222;margin:0;padding:28px;max-width:850px;margin:auto}.header{background:#fff;color:#2456a6;padding:16px 12px 18px;display:flex;align-items:center;gap:18px;border-bottom:4px solid #2456a6;position:relative;margin:0 0 20px}.logo-container{width:112px;height:92px;flex:0 0 112px;display:flex;align-items:center;justify-content:center;overflow:hidden}.logo-container img{width:100%;height:100%;object-fit:contain}.header-content{flex:1;min-width:0}.header-content h1{font-size:23px;margin:0 0 5px;font-weight:700;color:#2456a6}.header-content p{font-size:12px;color:#555;margin:3px 0}.contato-info{display:flex;align-items:center;gap:7px;font-size:12px;color:#444;margin-top:5px}.whatsapp-icon{width:16px;height:16px}.endereco-oficina,.cnpj-oficina{font-size:11px;color:#555;margin-top:3px}.documento-titulo{font-size:17px;font-weight:700;letter-spacing:.4px;color:#2456a6;border-bottom:1px solid #d7dfeb;padding:0 0 9px;margin:0 0 15px}h2{font-size:15px;margin:20px 0 8px;color:#2456a6;border-left:4px solid #2456a6;padding:5px 0 5px 9px}p{margin:5px 0}.dados{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f5f7fa;padding:14px;border:1px solid #e0e5ed;border-radius:7px}.dados>div{padding:3px 5px}.dados strong{display:block;font-size:10px;color:#687386;margin-bottom:3px;letter-spacing:.4px}table{width:100%;border-collapse:collapse}td{padding:10px 8px;border-bottom:1px solid #e1e5eb}tr:nth-child(even){background:#fafbfd}td.valor{text-align:right;white-space:nowrap;width:130px;font-weight:600}.vazio{color:#777;font-style:italic}.subtotal{text-align:right;font-weight:bold;margin:8px 0 18px;color:#48566a}.total{margin-top:22px;padding:15px 16px;background:#edf2f8;border:1px solid #d8e1ed;border-left:5px solid #2456a6;text-align:right;font-size:19px;font-weight:bold;color:#1f3e69;border-radius:5px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold;cursor:pointer}.toolbar .sec{background:#555}@media print{body{padding:0}.toolbar{display:none}.header{break-inside:avoid;page-break-inside:avoid}}@media(max-width:520px){body{padding:16px}.header{gap:10px;padding:12px 6px}.logo-container{width:78px;height:72px;flex-basis:78px}.header-content h1{font-size:17px}.dados{grid-template-columns:1fr}}</style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div>' + cabecalhoOriginal + '<div class="documento-titulo">ORÇAMENTO — PEÇAS E SERVIÇOS <span style="float:right;font-size:11px;color:#687386;font-weight:400">EMITIDO EM ' + data + '</span></div><div class="dados"><div><strong>CLIENTE</strong>' + esc(cliente) + '</div><div><strong>PLACA</strong>' + esc(placa) + '</div><div><strong>VEÍCULO</strong>' + esc(modelo) + '</div><div><strong>ASSOCIAÇÃO / SEGURADORA / PARTICULAR</strong>' + esc(origem || "Não informado") + '</div></div><h2>PEÇAS</h2><table>' + linhas(pecas) + '</table><div class="subtotal">Subtotal de peças: ' + moeda(totalPecas) + '</div><h2>MÃO DE OBRA / SERVIÇOS</h2><table>' + linhas(servicos) + '</table><div class="subtotal">Subtotal de serviços: ' + moeda(totalServicos) + '</div><div class="total">TOTAL GERAL: ' + moeda(total(pecas.concat(servicos))) + '</div></body></html>';
-    const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + cliente, "Placa: " + placa, "Veículo: " + modelo, origem ? "Origem: " + origem : "", "", "PEÇAS", ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalPecas), "", "MÃO DE OBRA / SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalServicos), "", "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].filter((v, i, a) => v !== "" || (i > 0 && a[i-1] !== "")).join("\n");
+    const cabecalho = obterCabecalhoOriginal();
+    const rodapes = Array.from(document.querySelectorAll("#resumoContainer .os-footer"));
+    const rodape = rodapes.length ? rodapes[rodapes.length - 1].outerHTML : '<div class="os-footer"><span>Documento emitido em ' + data + '</span></div>';
+    const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+      .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' + esc(placa) + '</title>' + estilos +
+      '<style>@page{size:A4;margin:8mm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fastcar-budget-paper{width:100%;max-width:none;margin:0;padding:10mm;box-sizing:border-box;box-shadow:none}.fastcar-budget-paper .os-header{display:flex!important;position:static!important}.fastcar-budget-paper .os-footer{display:block!important;position:static!important;margin-top:18px}.fastcar-budget-paper .os-box{break-inside:avoid;page-break-inside:avoid}.fastcar-budget-paper .os-table td:last-child{text-align:right;white-space:nowrap;width:28%}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar .sec{background:#555}@media print{.fastcar-budget-toolbar{display:none!important}.fastcar-budget-paper{border:0!important}}</style></head><body>' +
+      '<div class="fastcar-budget-toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div>' +
+      '<section class="os-paper fastcar-budget-paper">' + cabecalho +
+      '<div class="os-box"><div class="os-box-title">ORÇAMENTO — PEÇAS E SERVIÇOS</div><div class="os-line"><strong>Emitido em:</strong> ' + data + '</div></div>' +
+      '<div class="os-grid-2"><div class="os-box"><div class="os-box-title">CLIENTE</div><div class="os-line"><strong>Nome:</strong> ' + esc(cliente) + '</div><div class="os-line"><strong>Associação / seguradora:</strong> ' + esc(origem) + '</div></div>' +
+      '<div class="os-box"><div class="os-box-title">VEÍCULO</div><div class="os-line"><strong>Placa:</strong> ' + esc(placa) + '</div><div class="os-line"><strong>Modelo:</strong> ' + esc(modelo) + '</div></div></div>' +
+      '<div class="os-box"><div class="os-box-title">PEÇAS</div><table class="os-table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody>' + linhas(pecas) + '</tbody></table><div class="os-line"><strong>Subtotal de peças:</strong> ' + moeda(totalPecas) + '</div></div>' +
+      '<div class="os-box"><div class="os-box-title">MÃO DE OBRA / SERVIÇOS</div><table class="os-table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody>' + linhas(servicos) + '</tbody></table><div class="os-line"><strong>Subtotal de serviços:</strong> ' + moeda(totalServicos) + '</div></div>' +
+      '<div class="os-total-row"><span>TOTAL GERAL:</span><span class="os-total-value">' + moeda(total(pecas.concat(servicos))) + '</span></div>' + rodape +
+      '</section></body></html>';
+    const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + cliente, "Placa: " + placa, "Veículo: " + modelo, "Origem: " + origem, "", "PEÇAS", ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalPecas), "", "MÃO DE OBRA / SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalServicos), "", "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].join("\n");
     return { html, texto, placa };
   }
-
   function imprimirOrcamentoRapido() {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de abrir a folha."); return; }
     const dados = dadosFolhaPecasServicos();
@@ -166,13 +174,11 @@
       });
     }
     const conteudoChecklist = checklistClone ? checklistClone.outerHTML : "";
-    const cabecalhoImpressao = obterCabecalhoOriginal();
     const quebra = somenteFolha ? "" : '<div class="force-page-break"></div>';
     const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OS-' +
       String(dados.placa).replace(/[^A-Z0-9-]/gi, "") + '</title>' + estilos +
-      '<style>@page{size:A4;margin:10mm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-original-header{margin:0 0 8mm!important;padding:5mm 3mm!important;break-inside:avoid;page-break-inside:avoid}.print-original-header .logo-container{width:34mm!important;height:27mm!important}.print-original-header .header-content h1{font-size:19pt!important}.fastcar-print-sheet{break-before:page;page-break-before:always;padding:8mm;box-sizing:border-box}.fastcar-print-sheet .toolbar{display:none!important}#resumoContainer{margin:0!important;max-width:none!important;box-shadow:none!important;border:0!important}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}}</style></head><body>' +
-      (somenteFolha ? '' : cabecalhoImpressao.replace('class="header"', 'class="header print-original-header"')) +
-      conteudoChecklist + quebra + '<section class="fastcar-print-sheet">' + folhaDoc.body.innerHTML +
+      '<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#resumoContainer.os-paper{width:190mm;max-width:none;margin:0 auto;padding:8mm;box-sizing:border-box;box-shadow:none}.os-header{display:flex!important;position:static!important}.os-footer{display:block!important;position:static!important}.os-box,.os-header,.os-assinaturas{break-inside:avoid;page-break-inside:avoid}.os-badge.ok{background:#e6fffa!important;color:#006d5b!important;border-color:#b2f5ea!important}.os-badge.no{background:#fff5f5!important;color:#c53030!important;border-color:#feb2b2!important}.fastcar-print-sheet{break-before:page;page-break-before:always;width:190mm;max-width:none;margin:0 auto;padding:8mm;box-sizing:border-box;border:0;box-shadow:none}.fastcar-print-sheet .os-header{display:flex!important}.fastcar-print-sheet .os-footer{display:block!important}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}}</style></head><body>' +
+      conteudoChecklist + quebra + (somenteFolha ? '<section class="fastcar-print-sheet">' : '<section class="fastcar-print-sheet">') + folhaDoc.body.innerHTML +
       '</section></body></html>';
 
     w.onload = () => {

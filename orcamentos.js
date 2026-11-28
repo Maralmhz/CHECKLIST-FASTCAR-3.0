@@ -1,1 +1,159 @@
-window.iniciarModoFastCar = function(modo) { document.getElementById('telaInicialFastCar').style.display='none'; document.querySelector('.tabs').style.display='flex'; switchTab(modo === 'orcamento' ? 'orcamento' : 'novo-checklist'); };
+
+(function () {
+  let modoAtual = "inicio";
+  let orcamentoConvertidoId = null;
+  const ler = (chave) => { try { return JSON.parse(localStorage.getItem(chave) || "[]"); } catch (_) { return []; } };
+  const gravar = (chave, dados) => localStorage.setItem(chave, JSON.stringify(dados));
+  const total = (itens) => (itens || []).reduce((s, i) => s + Number(i.valor || 0), 0);
+  const moeda = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  function prepararOrcamentoRapido() {
+    const aba = document.getElementById("orcamento");
+    if (!aba || document.getElementById("dadosOrcamentoRapido")) return;
+    const dados = document.createElement("section");
+    dados.id = "dadosOrcamentoRapido";
+    dados.className = "fastcar-budget-meta";
+    dados.style.display = "none";
+    dados.innerHTML = '<div class="section-title">DADOS DO ORÇAMENTO (OPCIONAL)</div><div class="form-row"><div class="form-group"><label for="orcCliente">Cliente</label><input id="orcCliente" type="text" placeholder="Nome do cliente"></div><div class="form-group"><label for="orcPlaca">Placa</label><input id="orcPlaca" type="text" maxlength="8" placeholder="ABC1D23"></div></div><div class="form-row"><div class="form-group"><label for="orcModelo">Veículo / Modelo</label><input id="orcModelo" type="text" placeholder="Marca e modelo"></div><div class="form-group"><label for="orcChassi">Chassi (opcional)</label><input id="orcChassi" type="text" maxlength="17" placeholder="Chassi"></div></div><p style="font-size:12px;color:#666">Você pode completar esses dados ao transformar o orçamento em checklist.</p>';
+    const titulo = aba.querySelector(".section-title");
+    titulo.insertAdjacentElement("afterend", dados);
+    const tabela = aba.querySelector("#tabelaPecas");
+    const bloco = tabela && tabela.closest("div[style]");
+    const acoes = document.createElement("div");
+    acoes.id = "acoesOrcamentoRapido";
+    acoes.className = "action-buttons";
+    acoes.style.display = "none";
+    acoes.innerHTML = '<button type="button" class="btn-success" id="btnSalvarOrcamentoRapido">💾 Salvar orçamento</button><button type="button" class="btn-secondary" onclick="voltarInicioFastCar()">↩ Voltar ao início</button>';
+    (bloco || aba.querySelector(".content")).appendChild(acoes);
+    document.getElementById("btnSalvarOrcamentoRapido").addEventListener("click", salvarOrcamentoIndependente);
+    const copy = document.createElement("div");
+    copy.className = "fastcar-copy-actions";
+    copy.innerHTML = '<button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'peca\')">📋 Copiar peças</button><button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'servico\')">📋 Copiar serviços</button>';
+    if (bloco) bloco.insertBefore(copy, bloco.firstChild);
+  }
+
+  window.iniciarModoFastCar = function (modo) {
+    modoAtual = Number(modo) === 1 ? "orcamento" : "checklist";
+    document.getElementById("telaInicialFastCar").style.display = "none";
+    document.querySelector(".tabs").style.display = "flex";
+    prepararOrcamentoRapido();
+    const dados = document.getElementById("dadosOrcamentoRapido");
+    const acoes = document.getElementById("acoesOrcamentoRapido");
+    if (dados) dados.style.display = modoAtual === "orcamento" ? "block" : "none";
+    if (acoes) acoes.style.display = modoAtual === "orcamento" ? "flex" : "none";
+    if (modoAtual === "orcamento") {
+      ["orcCliente", "orcPlaca", "orcModelo", "orcChassi"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+      itensOrcamento = [];
+      renderizarTabela();
+      switchTab("orcamento");
+    } else {
+      switchTab("novo-checklist");
+      if (typeof showStep === "function") showStep(1);
+    }
+  };
+
+  window.voltarInicioFastCar = function () {
+    document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
+    document.querySelector(".tabs").style.display = "none";
+    document.getElementById("telaInicialFastCar").style.display = "block";
+    modoAtual = "inicio";
+  };
+
+  window.copiarItensOrcamento = async function (tipo) {
+    const itens = (itensOrcamento || []).filter(i => i.tipo === tipo);
+    const nome = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
+    if (!itens.length) { alert("Não há " + nome.toLowerCase() + " cadastrados."); return; }
+    const texto = [nome, ...itens.map(i => i.descricao + " — " + moeda(i.valor)), "", "TOTAL: " + moeda(total(itens))].join("\n");
+    try { await navigator.clipboard.writeText(texto); alert("Lista de " + nome.toLowerCase() + " copiada!"); }
+    catch (e) {
+      const campo = document.createElement("textarea"); campo.value = texto; document.body.appendChild(campo); campo.select();
+      const ok = document.execCommand("copy"); campo.remove(); alert(ok ? "Lista copiada!" : "Não foi possível copiar neste navegador.");
+    }
+  };
+
+  async function salvarOrcamentoIndependente() {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione pelo menos uma peça ou serviço antes de salvar."); return; }
+    const agora = new Date().toISOString();
+    const orcamento = {
+      id: "orc-" + Date.now(), tipo: "orcamento", data_criacao: agora, atualizado_em: agora,
+      nome_cliente: document.getElementById("orcCliente").value.trim(),
+      placa: document.getElementById("orcPlaca").value.trim().toUpperCase(),
+      modelo: document.getElementById("orcModelo").value.trim(),
+      chassi: document.getElementById("orcChassi").value.trim(),
+      itensOrcamento: itensOrcamento.map(i => ({ ...i })), status: "independente",
+      oficina_id: window.OFICINA_CONFIG && window.OFICINA_CONFIG.oficina_id || "sem_identificacao"
+    };
+    const lista = ler("orcamentos"); lista.unshift(orcamento); gravar("orcamentos", lista);
+    let retorno = " salvo neste dispositivo.";
+    try {
+      const firebase = await import("./firebase_app.js");
+      if (firebase.salvarOrcamentoNoFirebase) { await firebase.salvarOrcamentoNoFirebase(orcamento); retorno = " salvo neste dispositivo e na nuvem."; }
+    } catch (e) { console.warn("Falha ao sincronizar orçamento:", e); retorno += " A nuvem não respondeu; o registro local foi mantido."; }
+    itensOrcamento = []; renderizarTabela();
+    alert("Orçamento " + orcamento.id + retorno);
+    switchTab("historico");
+  }
+  window.salvarOrcamentoIndependente = salvarOrcamentoIndependente;
+
+  window.completarChecklistOrcamento = function (id) {
+    const orcamento = ler("orcamentos").find(o => String(o.id) === String(id));
+    if (!orcamento) return;
+    orcamentoConvertidoId = orcamento.id;
+    const preencher = (id, valor) => { const el = document.getElementById(id); if (el) el.value = valor || ""; };
+    preencher("placa", orcamento.placa); preencher("modelo", orcamento.modelo);
+    preencher("chassi", orcamento.chassi); preencher("nomecliente", orcamento.nome_cliente);
+    itensOrcamento = (orcamento.itensOrcamento || []).map(i => ({ ...i }));
+    renderizarTabela();
+    document.getElementById("dadosOrcamentoRapido").style.display = "none";
+    document.getElementById("acoesOrcamentoRapido").style.display = "none";
+    modoAtual = "conversao";
+    document.querySelector(".tabs").style.display = "flex";
+    switchTab("novo-checklist");
+    if (typeof showStep === "function") showStep(1);
+    alert("Orçamento carregado no checklist. Complete a inspeção e os dados restantes e salve. As peças e serviços já foram preenchidos.");
+  };
+
+  const carregarOriginal = window.carregarHistorico;
+  if (typeof carregarOriginal === "function") {
+    window.carregarHistorico = function () {
+      carregarOriginal();
+      const destino = document.getElementById("checklistsList");
+      if (!destino) return;
+      ler("orcamentos").forEach(o => {
+        const card = document.createElement("div"); card.className = "checklist-item";
+        const info = document.createElement("div"); info.className = "checklist-info";
+        const h = document.createElement("h4"); h.textContent = (o.placa || "SEM PLACA") + " — ORÇAMENTO";
+        const p = document.createElement("p"); p.textContent = (o.nome_cliente || "Cliente não informado") + " | " + new Date(o.data_criacao).toLocaleDateString("pt-BR") + " | " + (o.status === "convertido" ? "Convertido em checklist" : "Orçamento independente") + " | " + moeda(total(o.itensOrcamento));
+        info.append(h, p); card.appendChild(info);
+        const acoes = document.createElement("div"); acoes.className = "checklist-actions";
+        if (o.status !== "convertido") {
+          const b = document.createElement("button"); b.className = "btn-small btn-primary"; b.textContent = "Completar checklist";
+          b.addEventListener("click", () => window.completarChecklistOrcamento(o.id)); acoes.appendChild(b);
+        }
+        card.appendChild(acoes); destino.appendChild(card);
+      });
+    };
+  }
+
+  const salvarChecklistOriginal = window.salvarChecklist;
+  if (typeof salvarChecklistOriginal === "function") {
+    window.salvarChecklist = async function () {
+      const convertido = orcamentoConvertidoId;
+      await salvarChecklistOriginal();
+      if (convertido) {
+        const lista = ler("orcamentos");
+        const o = lista.find(x => String(x.id) === String(convertido));
+        const checks = ler("checklists");
+        const maisRecente = checks.slice().sort((a, b) => new Date(b.data_criacao) - new Date(a.data_criacao))[0];
+        if (o) { o.status = "convertido"; o.checklist_id = maisRecente && maisRecente.id || null; o.atualizado_em = new Date().toISOString(); gravar("orcamentos", lista); }
+        orcamentoConvertidoId = null;
+      }
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelector(".tabs").style.display = "none";
+    document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
+    prepararOrcamentoRapido();
+  });
+})();

@@ -155,7 +155,28 @@
         }
         card.appendChild(acoes); destino.appendChild(card);
       });
-      if (!window.__fastcarOrcamentosNuvemConsultados) { window.__fastcarOrcamentosNuvemConsultados = true; import('./firebase_app.js').then(m => m.buscarOrcamentosNuvem ? m.buscarOrcamentosNuvem() : []).then(nuvem => { const locais = ler('orcamentos'); const mapa = new Map(locais.map(x => [String(x.id), x])); let alterou = false; (nuvem || []).forEach(x => { const atual = mapa.get(String(x.id)); if (!atual || new Date(x.atualizado_em || x.data_criacao) > new Date(atual.atualizado_em || atual.data_criacao)) { mapa.set(String(x.id), x); alterou = true; } }); if (alterou) { gravar('orcamentos', Array.from(mapa.values())); window.carregarHistorico(); } }).catch(e => console.warn('Falha ao sincronizar orçamentos da nuvem:', e)); }
+      import("./firebase_app.js").then(async m => {
+        const locais = ler("orcamentos");
+        let alterou = false;
+        for (const item of locais) {
+          if (item.sincronizado === false && m.salvarOrcamentoNoFirebase) {
+            try { await m.salvarOrcamentoNoFirebase(item); item.sincronizado = true; alterou = true; }
+            catch (e) { console.warn("Orçamento aguardando sincronização:", item.id, e); }
+          }
+        }
+        if (alterou) gravar("orcamentos", locais);
+        if (!window.__fastcarOrcamentosNuvemConsultados) {
+          window.__fastcarOrcamentosNuvemConsultados = true;
+          const nuvem = m.buscarOrcamentosNuvem ? await m.buscarOrcamentosNuvem() : [];
+          const mapa = new Map(locais.map(x => [String(x.id), x]));
+          let mudou = false;
+          (nuvem || []).forEach(x => {
+            const atual = mapa.get(String(x.id));
+            if (!atual || new Date(x.atualizado_em || x.data_criacao) > new Date(atual.atualizado_em || atual.data_criacao)) { mapa.set(String(x.id), x); mudou = true; }
+          });
+          if (mudou) { gravar("orcamentos", Array.from(mapa.values())); window.carregarHistorico(); }
+        }
+      }).catch(e => console.warn("Falha ao sincronizar orçamentos da nuvem:", e));
     };
   }
 

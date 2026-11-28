@@ -145,6 +145,18 @@ async function atualizarIndiceVeiculo(checklist) {
     }
 }
 
+
+export async function salvarOrcamentoNoFirebase(orcamento) {
+    const { db } = await initFirebase();
+    const { doc, setDoc, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js");
+    const data = new Date(orcamento.data_criacao || new Date().toISOString());
+    const ano = String(data.getFullYear());
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const caminho = "oficinas/" + getOficinaId() + "/orcamentos/" + ano + "/" + mes;
+    const dados = { ...orcamento, oficina_id: getOficinaId(), atualizado_em: new Date().toISOString(), updated_at: serverTimestamp() };
+    await setDoc(doc(db, caminho, String(orcamento.id)), dados, { merge: true });
+}
+
 export async function buscarChecklistsMes(ano, mes, limite = 20) {
     const { db } = await initFirebase();
     const { collection, getDocs, query, orderBy, limit } = await import(

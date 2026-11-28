@@ -43,8 +43,8 @@
             </div>
             <div class="header-badge">v3.1 PRO</div>
         </div>
-<div class="tabs">
-    <button class="tab-button active" onclick="switchTab('novo-checklist')">➕ Novo Checklist</button>
+<section id='telaInicialFastCar' class='content'><div class='section-title'>COMO DESEJA COMEÇAR?</div><div class='fastcar-start-grid'><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(0)'><strong>📋 CHECKLIST COMPLETO</strong><small>Identificação, inspeção, cliente, peças e serviços.</small></button><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(1)'><strong>💰 SOMENTE ORÇAMENTO</strong><small>Cadastre peças e mão de obra sem preencher a inspeção.</small></button></div></section><div class="tabs" style="display:none;">
+    <button class="tab-button" onclick="switchTab('novo-checklist')">➕ Novo Checklist</button>
     <button class="tab-button" onclick="switchTab('orcamento')">💰 Peças & Serviços</button>
     <button class="tab-button" onclick="switchTab('fotos')">📸 Fotos</button>
     <button class="tab-button" onclick="switchTab('resumo'); atualizarResumoOS()">📄 Resumo</button>
@@ -78,7 +78,7 @@
 
 
         <!-- ABA PRINCIPAL - CHECKLIST -->
-        <div id="novo-checklist" class="tab-content active">
+        <div id="novo-checklist" class="tab-content">
             <div class="content">
                 <div id="successMessage" class="alert alert-success"></div>
                 <div id="errorMessage" class="alert alert-error"></div>

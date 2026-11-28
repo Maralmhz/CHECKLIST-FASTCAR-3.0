@@ -1,0 +1,35 @@
+name: FastCar validation
+
+on:
+  push:
+    branches:
+      - feature/fastcar-4.0
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate JavaScript syntax
+        shell: bash
+        run: |
+          set -e
+          for file in *.js; do
+            echo "Checking $file"
+            node --check --input-type=module < "$file"
+          done
+      - name: Check required files
+        shell: bash
+        run: |
+          test -f index.html
+          test -f styles.css
+          test -f orcamentos.js
+          grep -q 'src="orcamentos.js"' index.html

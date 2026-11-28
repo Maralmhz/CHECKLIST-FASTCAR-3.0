@@ -43,8 +43,9 @@
             </div>
             <div class="header-badge">v3.1 PRO</div>
         </div>
-<div class="tabs">
-    <button class="tab-button active" onclick="switchTab('novo-checklist')">➕ Novo Checklist</button>
+<section id='telaInicialFastCar' class='content'><div class='section-title'>COMO DESEJA COMEÇAR?</div><div class='fastcar-start-grid'><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(0)'><strong>📋 CHECKLIST COMPLETO</strong><small>Identificação, inspeção, cliente, peças e serviços.</small></button><button type='button' class='fastcar-start-card' onclick='iniciarModoFastCar(1)'><strong>💰 SOMENTE ORÇAMENTO</strong><small>Cadastre peças e mão de obra sem preencher a inspeção.</small></button></div></section><div class="tabs" style="display:none;">
+    <button class="tab-button" onclick="voltarInicioFastCar()">⌂ Início</button>
+    <button class="tab-button" onclick="switchTab('novo-checklist')">➕ Novo Checklist</button>
     <button class="tab-button" onclick="switchTab('orcamento')">💰 Peças & Serviços</button>
     <button class="tab-button" onclick="switchTab('fotos')">📸 Fotos</button>
     <button class="tab-button" onclick="switchTab('resumo'); atualizarResumoOS()">📄 Resumo</button>
@@ -78,7 +79,7 @@
 
 
         <!-- ABA PRINCIPAL - CHECKLIST -->
-        <div id="novo-checklist" class="tab-content active">
+        <div id="novo-checklist" class="tab-content">
             <div class="content">
                 <div id="successMessage" class="alert alert-success"></div>
                 <div id="errorMessage" class="alert alert-error"></div>
@@ -293,6 +294,16 @@
             </div>
         </div>
 
+        <div class="form-row">
+            <div class="form-group">
+                <label for="origem_atendimento">Associação / seguradora / particular</label>
+                <input type="text" id="origem_atendimento" name="origem_atendimento" list="lista-origens-atendimento" placeholder="Selecione ou digite o nome">
+                <datalist id="lista-origens-atendimento">
+                    <option value="Porto Mais"></option><option value="FR Brasil"></option><option value="Bradesco Seguros"></option><option value="Porto Seguro"></option><option value="Particular"></option>
+                </datalist>
+            </div>
+        </div>
+
         <div class="form-row full">
             <div class="form-group">
                 <label for="endereco_cliente">Endereço Completo</label>
@@ -378,6 +389,7 @@
         <div id="orcamento" class="tab-content">
             <div class="content">
                 <div class="section-title">💰 PEÇAS & SERVIÇOS</div>
+                <p class="fastcar-budget-hint">Você pode lançar peças e serviços aqui tanto no checklist completo quanto no orçamento rápido.</p>
 
                 <!-- RESUMO FIXO DO VEÍCULO TAMBÉM NA ABA DE PEÇAS -->
                 <div class="veiculo-resumo" id="resumoVeiculoOrcamento">
@@ -646,6 +658,7 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="checklist.js"></script>
+<script src="orcamentos.js"></script>
     
 <div class="os-footer" id="rRodape" style="position: fixed; bottom: 0; left: 0; right: 0; width: 100%; text-align: center; font-size: 10px; background: #f8f9fa; padding: 8px 12px; border-top: 2px solid var(--color-primary); z-index: 9999; box-sizing: border-box; font-family: Arial, sans-serif;">
     <span id="rodape-texto">Developed by Hallz Branding 3199676-6963</span>

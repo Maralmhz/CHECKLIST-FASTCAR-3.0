@@ -1,0 +1,414 @@
+
+(function () {
+  let modoAtual = "inicio";
+  let orcamentoConvertidoId = null;
+  const ler = (chave) => { try { return JSON.parse(localStorage.getItem(chave) || "[]"); } catch (_) { return []; } };
+  const gravar = (chave, dados) => localStorage.setItem(chave, JSON.stringify(dados));
+  const total = (itens) => (itens || []).reduce((s, i) => s + Number(i.valor || 0), 0);
+  const moeda = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  function prepararOrcamentoRapido() {
+    const aba = document.getElementById("orcamento");
+    if (!aba || document.getElementById("dadosOrcamentoRapido")) return;
+    const dados = document.createElement("section");
+    dados.id = "dadosOrcamentoRapido";
+    dados.className = "fastcar-budget-meta";
+    dados.style.display = "none";
+    dados.innerHTML = '<div class="section-title">DADOS DO ORÇAMENTO (OPCIONAL)</div><div class="form-row"><div class="form-group"><label for="orcCliente">Cliente</label><input id="orcCliente" type="text" placeholder="Nome do cliente"></div><div class="form-group"><label for="orcPlaca">Placa</label><input id="orcPlaca" type="text" maxlength="8" placeholder="ABC1D23"></div></div><div class="form-row"><div class="form-group"><label for="orcOrigemAtendimento">Associação / seguradora / particular</label><input id="orcOrigemAtendimento" type="text" list="lista-origens-orcamento" placeholder="Selecione ou digite o nome"><datalist id="lista-origens-orcamento"><option value="Porto Mais"></option><option value="FR Brasil"></option><option value="Bradesco Seguros"></option><option value="Porto Seguro"></option><option value="Particular"></option></datalist></div></div><div class="form-row"><div class="form-group"><label for="orcModelo">Veículo / Modelo</label><input id="orcModelo" type="text" placeholder="Marca e modelo"></div><div class="form-group"><label for="orcChassi">Chassi (opcional)</label><input id="orcChassi" type="text" maxlength="17" placeholder="Chassi"></div></div><p style="font-size:12px;color:#666">Você pode completar esses dados ao transformar o orçamento em checklist.</p>';
+    const titulo = aba.querySelector(".section-title");
+    titulo.insertAdjacentElement("afterend", dados);
+    const tabela = aba.querySelector("#tabelaPecas");
+    const bloco = tabela && tabela.closest("div[style]");
+    const acoes = document.createElement("div");
+    acoes.id = "acoesOrcamentoRapido";
+    acoes.className = "action-buttons";
+    acoes.style.display = "none";
+    acoes.innerHTML = '<button type="button" class="btn-primary" id="btnPdfOrcamentoRapido">🖨️ Imprimir / salvar PDF</button><button type="button" class="btn-success" id="btnSalvarOrcamentoRapido">💾 Salvar orçamento</button><button type="button" class="btn-secondary" onclick="voltarInicioFastCar()">↩ Voltar ao início</button>';
+    (bloco || aba.querySelector(".content")).appendChild(acoes);
+    document.getElementById("btnSalvarOrcamentoRapido").addEventListener("click", salvarOrcamentoIndependente);
+    document.getElementById("btnPdfOrcamentoRapido").addEventListener("click", imprimirOrcamentoRapido);
+  }
+
+  window.iniciarModoFastCar = function (modo) {
+    modoAtual = Number(modo) === 1 ? "orcamento" : "checklist";
+    document.getElementById("telaInicialFastCar").style.display = "none";
+    document.querySelector(".tabs").style.display = "flex";
+    prepararOrcamentoRapido();
+    const dados = document.getElementById("dadosOrcamentoRapido");
+    const acoes = document.getElementById("acoesOrcamentoRapido");
+    if (dados) dados.style.display = modoAtual === "orcamento" ? "block" : "none";
+    if (acoes) acoes.style.display = modoAtual === "orcamento" ? "flex" : "none";
+    if (modoAtual === "orcamento") {
+      ["orcCliente", "orcPlaca", "orcModelo", "orcChassi", "orcOrigemAtendimento"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+      window.__fastcarOrcamentoEmConversao = null;
+      itensOrcamento = [];
+      renderizarTabela();
+      switchTab("orcamento");
+    } else {
+      switchTab("novo-checklist");
+      if (typeof showStep === "function") showStep(1);
+    }
+  };
+
+  window.voltarInicioFastCar = function () {
+    document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
+    document.querySelector(".tabs").style.display = "none";
+    document.getElementById("telaInicialFastCar").style.display = "block";
+    modoAtual = "inicio";
+  };
+
+  window.copiarItensOrcamento = async function (tipo) {
+    const itens = (itensOrcamento || []).filter(i => i.tipo === tipo);
+    const nome = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
+    if (!itens.length) { alert("Não há " + nome.toLowerCase() + " cadastrados."); return; }
+    const texto = [nome, ...itens.map(i => i.descricao + " — " + moeda(i.valor)), "", "TOTAL: " + moeda(total(itens))].join("\n");
+    try { await navigator.clipboard.writeText(texto); alert("Lista de " + nome.toLowerCase() + " copiada!"); }
+    catch (e) {
+      const campo = document.createElement("textarea"); campo.value = texto; document.body.appendChild(campo); campo.select();
+      const ok = document.execCommand("copy"); campo.remove(); alert(ok ? "Lista copiada!" : "Não foi possível copiar neste navegador.");
+    }
+  };
+
+  function dadosFolhaPecasServicos() {
+    const valor = id => (document.getElementById(id)?.value || "").trim();
+    const pecas = (itensOrcamento || []).filter(i => i.tipo === "peca");
+    const servicos = (itensOrcamento || []).filter(i => i.tipo === "servico");
+    const cliente = valor("orcCliente") || valor("nome_cliente");
+    const placa = (valor("orcPlaca") || valor("placa")).toUpperCase();
+    const modelo = valor("orcModelo") || valor("modelo");
+    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento");
+    const idsTemporarios = {
+      nome_cliente: cliente, placa, modelo, origem_atendimento: origem
+    };
+    const anteriores = {};
+    Object.keys(idsTemporarios).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { anteriores[id] = el.value; el.value = idsTemporarios[id] || ""; }
+    });
+
+    try {
+      if (typeof renderizarTabela === "function") renderizarTabela();
+      if (typeof atualizarResumoOS === "function") atualizarResumoOS();
+      // Usa exatamente o identificador exibido no cabeçalho da OS: placa + data.
+      const numeroOS = typeof window.gerarNumeroOS === "function"
+        ? window.gerarNumeroOS()
+        : ((placa.replace(/[^A-Z0-9]/g, "") || "OS") + "-" + new Date().toLocaleDateString("pt-BR").replace(/\\//g, "-"));
+      const resumo = document.getElementById("resumoContainer");
+      const pegar = seletor => resumo?.querySelector(seletor)?.cloneNode(true) || null;
+      const cabecalho = pegar("#header-pag2");
+      const tabelas = pegar("#containerTabelasOrcamento");
+      const totalGeral = pegar(".os-total-row");
+      const assinaturas = pegar("#assinaturas-pag2");
+      const rodapes = resumo ? Array.from(resumo.querySelectorAll(".os-footer")) : [];
+      const rodape = rodapes.length ? rodapes[rodapes.length - 1].cloneNode(true) : null;
+
+      const originais = [resumo?.querySelector("#header-pag2 img"), resumo?.querySelector("#logoResumo")];
+      const clones = [cabecalho?.querySelector("img")];
+      clones.forEach((img, i) => {
+        const src = originais[i]?.currentSrc || originais[i]?.src;
+        if (img && src) img.setAttribute("src", src);
+      });
+
+      const folha = document.createElement("div");
+      folha.className = "os-paper";
+      [cabecalho, tabelas, totalGeral, assinaturas, rodape].forEach(el => {
+        if (el) folha.appendChild(el);
+      });
+      const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
+      const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+      const data = new Date().toLocaleDateString("pt-BR");
+      const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + (cliente || "Não informado"),
+        "Placa: " + (placa || "Não informada"), "Veículo: " + (modelo || "Não informado"),
+        "Origem: " + (origem || "Não informada"), "", "PEÇAS",
+        ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "",
+        "SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "",
+        "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].join("\\n");
+      const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' +
+        esc(placa) + '</title>' + estilos +
+        '<style>@page{size:A4;margin:1cm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.os-paper{margin:0 auto!important;max-width:800px;box-shadow:none!important}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 15px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar button.whatsapp{background:#25D366;color:#fff}.fastcar-budget-toolbar button svg{width:20px;height:20px;flex:0 0 20px}@media print{.fastcar-budget-toolbar{display:none!important}.os-total-row::before{content:none!important;display:none!important;page-break-before:auto!important;break-before:auto!important;margin:0!important}.os-total-row{margin-top:6px!important;padding:7px 10px!important}.os-total-value{font-size:16px!important}.os-assinaturas{margin-top:14px!important;gap:24px!important}.os-footer{margin-top:8px!important}.os-header{margin-bottom:8px!important;padding-bottom:7px!important}.os-header-left{gap:10px!important}.os-logo{width:68px!important;height:68px!important}#containerTabelasOrcamento{margin-bottom:4px!important}.os-table-header{margin-bottom:3px!important}.os-table th,.os-table td{padding:4px!important;font-size:10px!important;line-height:1.15!important}.os-table{font-size:10px!important}.os-table tr{break-inside:avoid!important;page-break-inside:avoid!important}}</style></head><body>' +
+        '<div class="fastcar-budget-toolbar"><button type="button" id="imprimirFolha">🖨️ Imprimir / salvar PDF</button><button type="button" class="whatsapp" id="compartilharFolha"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.8l6.7-1.7A12.6 12.6 0 1 0 16 3.2Zm0 22.9c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.2 10.2 0 1 1 16 26.1Zm5.6-7.6c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.3 8.3 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4 2.4 3.7 5.8 5c.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.4Z"/></svg> Compartilhar no WhatsApp</button></div>' +
+        folha.outerHTML + '</body></html>';
+      return { html, texto, placa: placa || "veiculo", numeroOS };
+    } finally {
+      Object.keys(anteriores).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = anteriores[id];
+      });
+    }
+  }
+  function imprimirOrcamentoRapido() {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de abrir a folha."); return; }
+    const dados = dadosFolhaPecasServicos();
+    const w = window.open("", "_blank");
+    if (!w) { alert("Permita a abertura de janelas para abrir a folha de peças e serviços."); return; }
+    w.document.open(); w.document.write(dados.html); w.document.close();
+
+    const botaoCompartilhar = w.document.getElementById("compartilharFolha");
+    botaoCompartilhar.disabled = true;
+    botaoCompartilhar.textContent = "Preparando PDF...";
+
+    w.document.getElementById("imprimirFolha").addEventListener("click", () => w.print());
+    botaoCompartilhar.addEventListener("click", () => {
+      const preparado = w.__fastcarPdfShareData;
+      if (!preparado) {
+        w.alert("O PDF ainda está sendo preparado. Aguarde alguns segundos e tente novamente.");
+        return;
+      }
+      const arquivo = preparado.file;
+      const compartilhar = w.navigator.share;
+      if (typeof compartilhar === "function" &&
+          (!w.navigator.canShare || w.navigator.canShare({ files: [arquivo] }))) {
+        // A chamada ao Web Share API acontece diretamente no clique da janela
+        // que o usuário está vendo, preservando a ativação exigida pelo Android.
+        try {
+          const acao = compartilhar.call(w.navigator, {
+            title: "Peças e serviços - " + preparado.placa,
+            text: "Segue o PDF de peças e serviços.",
+            files: [arquivo]
+          });
+          Promise.resolve(acao).catch(erro => {
+            if (erro && erro.name !== "AbortError") {
+              w.console.error("Falha ao abrir compartilhamento:", erro);
+              baixarPdfPreparado(w, preparado);
+            }
+          });
+        } catch (erro) {
+          w.console.error("Falha ao abrir compartilhamento:", erro);
+          baixarPdfPreparado(w, preparado);
+        }
+      } else {
+        baixarPdfPreparado(w, preparado);
+        w.alert("Este navegador não permite compartilhar arquivos diretamente. O PDF foi baixado; agora é só anexá-lo no WhatsApp.");
+      }
+    });
+
+    w.focus();
+    // O arquivo é gerado antes do clique. Assim, o clique do usuário chama
+    // navigator.share sem aguardar html2pdf e sem perder a ativação do navegador.
+    window.prepararPDFCompartilhamentoFolhaPecasServicos()
+      .then(preparado => {
+        if (!w || w.closed) return;
+        w.__fastcarPdfShareData = preparado;
+        botaoCompartilhar.disabled = false;
+        botaoCompartilhar.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.8l6.7-1.7A12.6 12.6 0 1 0 16 3.2Zm0 22.9c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.2 10.2 0 1 1 16 26.1Zm5.6-7.6c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.3 8.3 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4 2.4 3.7 5.8 5c.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.4Z"/></svg> Compartilhar no WhatsApp';
+      })
+      .catch(erro => {
+        console.error("Falha ao preparar PDF para compartilhamento:", erro);
+        if (!w || w.closed) return;
+        botaoCompartilhar.disabled = true;
+        botaoCompartilhar.textContent = "PDF indisponível — use imprimir";
+      });
+  }
+
+  function baixarPdfPreparado(janela, preparado) {
+    const url = janela.URL.createObjectURL(preparado.blob);
+    const link = janela.document.createElement("a");
+    link.href = url;
+    link.download = preparado.nome;
+    janela.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    janela.setTimeout(() => janela.URL.revokeObjectURL(url), 3000);
+  }
+
+  // Impressão nativa: reaproveita integralmente o HTML original da OS.
+  window.gerarPDFResumo = function () {
+    const resumo = document.getElementById("resumoContainer");
+    if (!resumo) { alert("Não foi possível localizar o checklist para impressão."); return; }
+    if (!itensOrcamento || !itensOrcamento.length) {
+      alert("Não há peças ou serviços cadastrados para imprimir.");
+      return;
+    }
+    const somenteFolha = !window.confirm(
+      "Como deseja gerar o PDF?\\n\\nOK — Checklist completo + folha separada de peças e serviços.\\nCancelar — Somente a folha de peças e serviços."
+    );
+    if (typeof atualizarResumoOS === "function") atualizarResumoOS();
+    const dados = dadosFolhaPecasServicos();
+    const parser = new DOMParser();
+    const folhaDoc = parser.parseFromString(dados.html, "text/html");
+    const toolbar = folhaDoc.querySelector(".fastcar-budget-toolbar");
+    if (toolbar) toolbar.remove();
+
+    const w = window.open("", "_blank");
+    if (!w) { alert("Permita a abertura de janelas para gerar o PDF."); return; }
+    const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+      .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
+    const checklistClone = somenteFolha ? null : resumo.cloneNode(true);
+    if (checklistClone) {
+      const imagensOriginais = Array.from(resumo.querySelectorAll("img"));
+      Array.from(checklistClone.querySelectorAll("img")).forEach((img, index) => {
+        const original = imagensOriginais[index];
+        const src = original?.currentSrc || original?.src || img.getAttribute("src");
+        if (src) img.setAttribute("src", src);
+      });
+    }
+    const conteudoChecklist = checklistClone ? checklistClone.outerHTML : "";
+    const quebra = somenteFolha ? "" : '<div class="force-page-break"></div>';
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OS-' +
+      String(dados.placa).replace(/[^A-Z0-9-]/gi, "") + '</title>' + estilos +
+      '<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}.os-total-row::before{content:none!important;display:none!important;page-break-before:auto!important;break-before:auto!important;margin:0!important}.os-total-row{margin-top:6px!important;padding:7px 10px!important}.os-total-value{font-size:16px!important}.os-assinaturas{margin-top:14px!important;gap:24px!important}.os-footer{margin-top:8px!important}.os-header{margin-bottom:8px!important;padding-bottom:7px!important}.os-header-left{gap:10px!important}.os-logo{width:68px!important;height:68px!important}#containerTabelasOrcamento{margin-bottom:4px!important}.os-table-header{margin-bottom:3px!important}.os-table th,.os-table td{padding:4px!important;font-size:10px!important;line-height:1.15!important}.os-table{font-size:10px!important}.os-table tr{break-inside:avoid!important;page-break-inside:avoid!important}}</style></head><body>' +
+      conteudoChecklist + quebra + folhaDoc.querySelector(".os-paper").outerHTML + '</body></html>';
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.onload = () => {
+      const imagens = Array.from(w.document.images);
+      Promise.all(imagens.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+        img.onload = resolve; img.onerror = resolve;
+      }))).then(() => { w.focus(); w.print(); });
+    };
+  };
+
+  window.prepararPDFCompartilhamentoFolhaPecasServicos = async function () {
+    if (!itensOrcamento || !itensOrcamento.length) throw new Error("Adicione peças ou serviços antes de compartilhar.");
+    if (typeof window.html2pdf !== "function") throw new Error("O gerador de PDF não foi carregado.");
+    const dados = dadosFolhaPecasServicos();
+    const nome = "OS-" + String(dados.numeroOS).replace(/[^A-Z0-9-]/gi, "") + ".pdf";
+    const doc = new DOMParser().parseFromString(dados.html, "text/html");
+    const folha = doc.querySelector(".os-paper");
+    if (!folha) throw new Error("Não foi possível montar a folha para gerar o PDF.");
+
+    // Reutiliza o HTML e o CSS originais da folha para manter o visual aprovado.
+    const area = document.createElement("div");
+    area.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;";
+    area.appendChild(document.importNode(folha, true));
+    document.body.appendChild(area);
+    try {
+      const imagens = Array.from(area.querySelectorAll("img"));
+      await Promise.all(imagens.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+        img.onload = resolve; img.onerror = resolve;
+      })));
+      const blob = await window.html2pdf().set({
+        margin: [8, 8, 8, 8],
+        filename: nome,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollY: 0 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"] }
+      }).from(area.firstElementChild).outputPdf("blob");
+      const arquivo = new File([blob], nome, { type: "application/pdf" });
+      return { blob, file: arquivo, nome, placa: dados.placa };
+    } finally {
+      area.remove();
+    }
+  };
+
+  async function salvarOrcamentoIndependente() {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione pelo menos uma peça ou serviço antes de salvar."); return; }
+    const agora = new Date().toISOString();
+    const orcamento = {
+      id: "orc-" + Date.now(), tipo: "orcamento", data_criacao: agora, atualizado_em: agora,
+      nome_cliente: document.getElementById("orcCliente").value.trim(),
+      origem_atendimento: document.getElementById("orcOrigemAtendimento").value.trim(),
+      placa: document.getElementById("orcPlaca").value.trim().toUpperCase(),
+      modelo: document.getElementById("orcModelo").value.trim(),
+      chassi: document.getElementById("orcChassi").value.trim(),
+      itensOrcamento: itensOrcamento.map(i => ({ ...i })), status: "independente",
+      oficina_id: window.OFICINA_CONFIG && window.OFICINA_CONFIG.oficina_id || "sem_identificacao"
+    };
+    const lista = ler("orcamentos"); lista.unshift(orcamento); gravar("orcamentos", lista);
+    let retorno = " salvo neste dispositivo.";
+    try {
+      const firebase = await import("./firebase_app.js");
+      if (firebase.salvarOrcamentoNoFirebase) { await firebase.salvarOrcamentoNoFirebase(orcamento); retorno = " salvo neste dispositivo e na nuvem."; }
+    } catch (e) { console.warn("Falha ao sincronizar orçamento:", e); retorno += " A nuvem não respondeu; o registro local foi mantido."; }
+    itensOrcamento = []; renderizarTabela();
+    alert("Orçamento " + orcamento.id + retorno);
+    switchTab("historico");
+  }
+  window.salvarOrcamentoIndependente = salvarOrcamentoIndependente;
+
+  window.completarChecklistOrcamento = function (id) {
+    const orcamento = ler("orcamentos").find(o => String(o.id) === String(id));
+    if (!orcamento) return;
+    orcamentoConvertidoId = orcamento.id;
+    window.__fastcarOrcamentoEmConversao = orcamento.id;
+    const preencher = (id, valor) => { const el = document.getElementById(id); if (el) el.value = valor || ""; };
+    preencher("placa", orcamento.placa); preencher("modelo", orcamento.modelo);
+    preencher("chassi", orcamento.chassi); preencher("nome_cliente", orcamento.nome_cliente); preencher("origem_atendimento", orcamento.origem_atendimento);
+    itensOrcamento = (orcamento.itensOrcamento || []).map(i => ({ ...i }));
+    renderizarTabela();
+    document.getElementById("dadosOrcamentoRapido").style.display = "none";
+    document.getElementById("acoesOrcamentoRapido").style.display = "none";
+    modoAtual = "conversao";
+    document.querySelector(".tabs").style.display = "flex";
+    switchTab("novo-checklist");
+    if (typeof showStep === "function") showStep(1);
+    alert("Orçamento carregado no checklist. Complete a inspeção e os dados restantes e salve. As peças e serviços já foram preenchidos.");
+  };
+
+  const carregarOriginal = window.carregarHistorico;
+  if (typeof carregarOriginal === "function") {
+    window.carregarHistorico = function () {
+      carregarOriginal();
+      const destino = document.getElementById("checklistsList");
+      if (!destino) return;
+      const orcamentosLocais = ler("orcamentos");
+      if (orcamentosLocais.length) { const vazio = document.getElementById("emptyMessage"); if (vazio) vazio.style.display = "none"; }
+      orcamentosLocais.forEach(o => {
+        const card = document.createElement("div"); card.className = "checklist-item";
+        const info = document.createElement("div"); info.className = "checklist-info";
+        const h = document.createElement("h4"); h.textContent = (o.placa || "SEM PLACA") + " — ORÇAMENTO";
+        const p = document.createElement("p"); p.textContent = (o.nome_cliente || "Cliente não informado") + " | " + new Date(o.data_criacao).toLocaleDateString("pt-BR") + " | " + (o.status === "convertido" ? "Convertido em checklist" : "Orçamento independente") + " | " + moeda(total(o.itensOrcamento));
+        info.append(h, p); card.appendChild(info);
+        const acoes = document.createElement("div"); acoes.className = "checklist-actions";
+        if (o.status !== "convertido") {
+          const b = document.createElement("button"); b.className = "btn-small btn-primary"; b.textContent = "Completar checklist";
+          b.addEventListener("click", () => window.completarChecklistOrcamento(o.id)); acoes.appendChild(b);
+        }
+        card.appendChild(acoes); destino.appendChild(card);
+      });
+      import("./firebase_app.js").then(async m => {
+        const locais = ler("orcamentos");
+        let alterou = false;
+        for (const item of locais) {
+          if (item.sincronizado === false && m.salvarOrcamentoNoFirebase) {
+            try { await m.salvarOrcamentoNoFirebase(item); item.sincronizado = true; alterou = true; }
+            catch (e) { console.warn("Orçamento aguardando sincronização:", item.id, e); }
+          }
+        }
+        if (alterou) gravar("orcamentos", locais);
+        if (!window.__fastcarOrcamentosNuvemConsultados) {
+          window.__fastcarOrcamentosNuvemConsultados = true;
+          const nuvem = m.buscarOrcamentosNuvem ? await m.buscarOrcamentosNuvem() : [];
+          const mapa = new Map(locais.map(x => [String(x.id), x]));
+          let mudou = false;
+          (nuvem || []).forEach(x => {
+            const atual = mapa.get(String(x.id));
+            if (!atual || new Date(x.atualizado_em || x.data_criacao) > new Date(atual.atualizado_em || atual.data_criacao)) { mapa.set(String(x.id), x); mudou = true; }
+          });
+          if (mudou) { gravar("orcamentos", Array.from(mapa.values())); window.carregarHistorico(); }
+        }
+      }).catch(e => console.warn("Falha ao sincronizar orçamentos da nuvem:", e));
+    };
+  }
+
+  const salvarChecklistOriginal = window.salvarChecklist;
+  if (typeof salvarChecklistOriginal === "function") {
+    window.salvarChecklist = async function () {
+      const convertido = orcamentoConvertidoId;
+      if (!document.getElementById("placa").value.trim()) { alert("Preencha a placa antes de salvar o checklist."); return; }
+      await salvarChecklistOriginal();
+      if (convertido) {
+        const lista = ler("orcamentos");
+        const o = lista.find(x => String(x.id) === String(convertido));
+        const checks = ler("checklists");
+        const checklistGerado = checks.find(c => String(c.orcamento_id) === String(convertido));
+        if (o && checklistGerado) {
+          o.status = "convertido"; o.checklist_id = checklistGerado.id; o.atualizado_em = new Date().toISOString(); gravar("orcamentos", lista);
+          try { const firebase = await import("./firebase_app.js"); if (firebase.salvarOrcamentoNoFirebase) await firebase.salvarOrcamentoNoFirebase(o); }
+          catch (e) { console.warn("Orçamento convertido localmente; atualização na nuvem pendente:", e); }
+        }
+        orcamentoConvertidoId = null; window.__fastcarOrcamentoEmConversao = null;
+        window.carregarHistorico();
+      }
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelector(".tabs").style.display = "none";
+    document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
+    prepararOrcamentoRapido();
+  });
+})();

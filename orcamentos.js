@@ -27,10 +27,6 @@
     (bloco || aba.querySelector(".content")).appendChild(acoes);
     document.getElementById("btnSalvarOrcamentoRapido").addEventListener("click", salvarOrcamentoIndependente);
     document.getElementById("btnPdfOrcamentoRapido").addEventListener("click", imprimirOrcamentoRapido);
-    const copy = document.createElement("div");
-    copy.className = "fastcar-copy-actions";
-    copy.innerHTML = '<button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'peca\')">📋 Copiar peças</button><button type="button" class="btn-secondary btn-small" onclick="copiarItensOrcamento(\'servico\')">📋 Copiar serviços</button>';
-    if (bloco) bloco.insertBefore(copy, bloco.firstChild);
   }
 
   window.iniciarModoFastCar = function (modo) {
@@ -79,7 +75,7 @@
     if (!w) { alert("Permita a abertura de janelas para imprimir o orçamento."); return; }
     const cfg = window.OFICINA_CONFIG || {};
     w.document.open();
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Orçamento</title><style>body{font:14px Arial;padding:28px;color:#222}header{border-bottom:3px solid #2456a6;padding-bottom:14px;margin-bottom:22px}table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.valor{text-align:right}.total{text-align:right;font-size:22px;font-weight:bold;border-top:2px solid #222;padding-top:14px}</style></head><body><header><h1 id="oficina"></h1><p id="contato"></p><h2>ORÇAMENTO</h2><p id="data"></p></header><p>Cliente: <span id="cliente"></span></p><p>Veículo: <span id="modelo"></span> | Placa: <span id="placa"></span></p><p>Chassi: <span id="chassi"></span></p><h3>PEÇAS</h3><table><tbody id="pecas"></tbody></table><h3>MÃO DE OBRA / SERVIÇOS</h3><table><tbody id="servicos"></tbody></table><div class="total" id="total"></div><p style="margin-top:45px;text-align:center;color:#777">Orçamento sujeito à confirmação pela oficina.</p></body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Orçamento</title><style>body{font:14px Arial;padding:28px;color:#222}header{border-bottom:3px solid #2456a6;padding-bottom:14px;margin-bottom:22px}table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.valor{text-align:right}.total{text-align:right;font-size:22px;font-weight:bold;border-top:2px solid #222;padding-top:14px}.toolbar{display:flex;gap:10px;margin:0 0 22px}.toolbar button{padding:10px 14px;border:0;border-radius:6px;background:#2456a6;color:white;font-weight:bold;cursor:pointer}@media print{.toolbar{display:none}body{padding:0}}</style></head><body><div class="toolbar"><button type="button" id="copiarPecasPdf">Copiar peças</button><button type="button" id="copiarServicosPdf">Copiar serviços</button></div><header><h1 id="oficina"></h1><p id="contato"></p><h2>ORÇAMENTO</h2><p id="data"></p></header><p>Cliente: <span id="cliente"></span></p><p>Veículo: <span id="modelo"></span> | Placa: <span id="placa"></span></p><p>Chassi: <span id="chassi"></span></p><h3>PEÇAS</h3><table><tbody id="pecas"></tbody></table><h3>MÃO DE OBRA / SERVIÇOS</h3><table><tbody id="servicos"></tbody></table><div class="total" id="total"></div><p style="margin-top:45px;text-align:center;color:#777">Orçamento sujeito à confirmação pela oficina.</p></body></html>');
     w.document.close();
     const set = (id, value) => { w.document.getElementById(id).textContent = value || "Não informado"; };
     set("oficina", cfg.nome || "OFICINA"); set("contato", [cfg.endereco, cfg.telefone].filter(Boolean).join(" | "));
@@ -89,7 +85,20 @@
     const addRows = (id, itens) => { const body = w.document.getElementById(id); itens.forEach(item => { const tr = w.document.createElement("tr"); const desc = w.document.createElement("td"); const valor = w.document.createElement("td"); desc.textContent = item.descricao; valor.textContent = moeda(item.valor); valor.className = "valor"; tr.append(desc, valor); body.appendChild(tr); }); };
     addRows("pecas", itensOrcamento.filter(i => i.tipo === "peca")); addRows("servicos", itensOrcamento.filter(i => i.tipo === "servico"));
     set("total", "TOTAL GERAL: " + moeda(total(itensOrcamento)));
-    w.focus(); w.print();
+    const copiarNoPdf = async (tipo) => {
+      const lista = itensOrcamento.filter(item => item.tipo === tipo);
+      const titulo = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
+      if (!lista.length) { w.alert("Não há " + titulo.toLowerCase() + " neste orçamento."); return; }
+      const texto = [titulo, ...lista.map(item => item.descricao + " — " + moeda(item.valor)), "", "TOTAL: " + moeda(total(lista))].join("\\n");
+      try { await w.navigator.clipboard.writeText(texto); w.alert("Lista de " + titulo.toLowerCase() + " copiada!"); }
+      catch (e) {
+        const campo = w.document.createElement("textarea"); campo.value = texto; w.document.body.appendChild(campo); campo.select();
+        const ok = w.document.execCommand("copy"); campo.remove(); w.alert(ok ? "Lista copiada!" : "Não foi possível copiar neste navegador.");
+      }
+    };
+    w.document.getElementById("copiarPecasPdf").addEventListener("click", () => copiarNoPdf("peca"));
+    w.document.getElementById("copiarServicosPdf").addEventListener("click", () => copiarNoPdf("servico"));
+    w.focus();
   }
   async function salvarOrcamentoIndependente() {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione pelo menos uma peça ou serviço antes de salvar."); return; }

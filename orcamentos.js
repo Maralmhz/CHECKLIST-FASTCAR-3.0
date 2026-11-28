@@ -69,49 +69,69 @@
     }
   };
 
-  function obterCabecalhoOriginal() {
-    const original = document.getElementById("template-cabecalho");
-    if (!original) return "";
-    const clone = original.cloneNode(true);
-    const logoOriginal = document.getElementById("logoResumo") || document.getElementById("logo-oficina");
-    const logoClone = clone.querySelector("#logoResumo");
-    const src = logoOriginal?.currentSrc || logoOriginal?.src || "";
-    if (logoClone && src) logoClone.setAttribute("src", src);
-    return clone.outerHTML;
-  }
-
   function dadosFolhaPecasServicos() {
     const valor = id => (document.getElementById(id)?.value || "").trim();
     const pecas = (itensOrcamento || []).filter(i => i.tipo === "peca");
     const servicos = (itensOrcamento || []).filter(i => i.tipo === "servico");
-    const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
-    const linhas = lista => lista.length
-      ? lista.map(i => '<tr><td>' + esc(i.descricao) + '</td><td>' + moeda(i.valor) + '</td></tr>').join("")
-      : '<tr><td colspan="2">Nenhum item informado</td></tr>';
-    const cliente = valor("orcCliente") || valor("nome_cliente") || "Não informado";
-    const placa = (valor("orcPlaca") || valor("placa")).toUpperCase() || "Não informada";
-    const modelo = valor("orcModelo") || valor("modelo") || "Não informado";
-    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento") || "Não informado";
-    const data = new Date().toLocaleDateString("pt-BR");
-    const totalPecas = total(pecas), totalServicos = total(servicos);
-    const cabecalho = obterCabecalhoOriginal();
-    const rodapes = Array.from(document.querySelectorAll("#resumoContainer .os-footer"));
-    const rodape = rodapes.length ? rodapes[rodapes.length - 1].outerHTML : '<div class="os-footer"><span>Documento emitido em ' + data + '</span></div>';
-    const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
-      .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
-    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' + esc(placa) + '</title>' + estilos +
-      '<style>@page{size:A4;margin:8mm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fastcar-budget-paper{width:100%;max-width:none;margin:0;padding:10mm;box-sizing:border-box;box-shadow:none}.fastcar-budget-paper .os-header{display:flex!important;position:static!important}.fastcar-budget-paper .os-footer{display:block!important;position:static!important;margin-top:18px}.fastcar-budget-paper .os-box{break-inside:avoid;page-break-inside:avoid}.fastcar-budget-paper .os-table td:last-child{text-align:right;white-space:nowrap;width:28%}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar .sec{background:#555}@media print{.fastcar-budget-toolbar{display:none!important}.fastcar-budget-paper{border:0!important}}</style></head><body>' +
-      '<div class="fastcar-budget-toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div>' +
-      '<section class="os-paper fastcar-budget-paper">' + cabecalho +
-      '<div class="os-box"><div class="os-box-title">ORÇAMENTO — PEÇAS E SERVIÇOS</div><div class="os-line"><strong>Emitido em:</strong> ' + data + '</div></div>' +
-      '<div class="os-grid-2"><div class="os-box"><div class="os-box-title">CLIENTE</div><div class="os-line"><strong>Nome:</strong> ' + esc(cliente) + '</div><div class="os-line"><strong>Associação / seguradora:</strong> ' + esc(origem) + '</div></div>' +
-      '<div class="os-box"><div class="os-box-title">VEÍCULO</div><div class="os-line"><strong>Placa:</strong> ' + esc(placa) + '</div><div class="os-line"><strong>Modelo:</strong> ' + esc(modelo) + '</div></div></div>' +
-      '<div class="os-box"><div class="os-box-title">PEÇAS</div><table class="os-table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody>' + linhas(pecas) + '</tbody></table><div class="os-line"><strong>Subtotal de peças:</strong> ' + moeda(totalPecas) + '</div></div>' +
-      '<div class="os-box"><div class="os-box-title">MÃO DE OBRA / SERVIÇOS</div><table class="os-table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody>' + linhas(servicos) + '</tbody></table><div class="os-line"><strong>Subtotal de serviços:</strong> ' + moeda(totalServicos) + '</div></div>' +
-      '<div class="os-total-row"><span>TOTAL GERAL:</span><span class="os-total-value">' + moeda(total(pecas.concat(servicos))) + '</span></div>' + rodape +
-      '</section></body></html>';
-    const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + cliente, "Placa: " + placa, "Veículo: " + modelo, "Origem: " + origem, "", "PEÇAS", ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalPecas), "", "MÃO DE OBRA / SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalServicos), "", "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].join("\n");
-    return { html, texto, placa };
+    const cliente = valor("orcCliente") || valor("nome_cliente");
+    const placa = (valor("orcPlaca") || valor("placa")).toUpperCase();
+    const modelo = valor("orcModelo") || valor("modelo");
+    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento");
+    const idsTemporarios = {
+      nome_cliente: cliente, placa, modelo, origem_atendimento: origem
+    };
+    const anteriores = {};
+    Object.keys(idsTemporarios).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { anteriores[id] = el.value; el.value = idsTemporarios[id] || ""; }
+    });
+
+    try {
+      if (typeof renderizarTabela === "function") renderizarTabela();
+      if (typeof atualizarResumoOS === "function") atualizarResumoOS();
+      const resumo = document.getElementById("resumoContainer");
+      const pegar = seletor => resumo?.querySelector(seletor)?.cloneNode(true) || null;
+      const cabecalho = pegar("#header-pag2");
+      const tabelas = pegar("#containerTabelasOrcamento");
+      const totalGeral = pegar(".os-total-row");
+      const assinaturas = pegar("#assinaturas-pag2");
+      const rodapes = resumo ? Array.from(resumo.querySelectorAll(".os-footer")) : [];
+      const rodape = rodapes.length ? rodapes[rodapes.length - 1].cloneNode(true) : null;
+
+      const originais = [resumo?.querySelector("#header-pag2 img"), resumo?.querySelector("#logoResumo")];
+      const clones = [cabecalho?.querySelector("img")];
+      clones.forEach((img, i) => {
+        const src = originais[i]?.currentSrc || originais[i]?.src;
+        if (img && src) img.setAttribute("src", src);
+      });
+
+      const folha = document.createElement("div");
+      folha.className = "os-paper";
+      [cabecalho, tabelas, totalGeral, assinaturas, rodape].forEach(el => {
+        if (el) folha.appendChild(el);
+      });
+      const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
+      const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+      const data = new Date().toLocaleDateString("pt-BR");
+      const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + (cliente || "Não informado"),
+        "Placa: " + (placa || "Não informada"), "Veículo: " + (modelo || "Não informado"),
+        "Origem: " + (origem || "Não informada"), "", "PEÇAS",
+        ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "",
+        "SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "",
+        "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].join("\\n");
+      const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' +
+        esc(placa) + '</title>' + estilos +
+        '<style>@page{size:A4;margin:1cm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.os-paper{margin:0 auto!important;max-width:800px;box-shadow:none!important}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar .sec{background:#555}@media print{.fastcar-budget-toolbar{display:none!important}}</style></head><body>' +
+        '<div class="fastcar-budget-toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div>' +
+        folha.outerHTML + '</body></html>';
+      return { html, texto, placa: placa || "veiculo" };
+    } finally {
+      Object.keys(anteriores).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = anteriores[id];
+      });
+    }
   }
   function imprimirOrcamentoRapido() {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de abrir a folha."); return; }
@@ -134,40 +154,32 @@
     w.focus();
   }
 
-  // Impressão nativa: mantém textos selecionáveis e copiáveis no PDF.
+  // Impressão nativa: reaproveita integralmente o HTML original da OS.
   window.gerarPDFResumo = function () {
-    if (typeof atualizarResumoOS === "function") atualizarResumoOS();
     const resumo = document.getElementById("resumoContainer");
     if (!resumo) { alert("Não foi possível localizar o checklist para impressão."); return; }
-
-    const somenteFolha = !window.confirm(
-      "Como deseja gerar o PDF?\n\nOK — Checklist completo + folha separada de peças e serviços.\nCancelar — Somente a folha de peças e serviços."
-    );
-    if (!somenteFolha && (!itensOrcamento || !itensOrcamento.length)) {
-      alert("Não há peças ou serviços cadastrados para montar a folha separada.");
-      return;
-    }
-    if (somenteFolha && (!itensOrcamento || !itensOrcamento.length)) {
+    if (!itensOrcamento || !itensOrcamento.length) {
       alert("Não há peças ou serviços cadastrados para imprimir.");
       return;
     }
-
+    const somenteFolha = !window.confirm(
+      "Como deseja gerar o PDF?\\n\\nOK — Checklist completo + folha separada de peças e serviços.\\nCancelar — Somente a folha de peças e serviços."
+    );
+    if (typeof atualizarResumoOS === "function") atualizarResumoOS();
     const dados = dadosFolhaPecasServicos();
     const parser = new DOMParser();
     const folhaDoc = parser.parseFromString(dados.html, "text/html");
-    const toolbar = folhaDoc.querySelector(".toolbar");
+    const toolbar = folhaDoc.querySelector(".fastcar-budget-toolbar");
     if (toolbar) toolbar.remove();
 
     const w = window.open("", "_blank");
     if (!w) { alert("Permita a abertura de janelas para gerar o PDF."); return; }
-
     const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
       .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
     const checklistClone = somenteFolha ? null : resumo.cloneNode(true);
     if (checklistClone) {
       const imagensOriginais = Array.from(resumo.querySelectorAll("img"));
-      const imagensClonadas = Array.from(checklistClone.querySelectorAll("img"));
-      imagensClonadas.forEach((img, index) => {
+      Array.from(checklistClone.querySelectorAll("img")).forEach((img, index) => {
         const original = imagensOriginais[index];
         const src = original?.currentSrc || original?.src || img.getAttribute("src");
         if (src) img.setAttribute("src", src);
@@ -177,19 +189,17 @@
     const quebra = somenteFolha ? "" : '<div class="force-page-break"></div>';
     const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OS-' +
       String(dados.placa).replace(/[^A-Z0-9-]/gi, "") + '</title>' + estilos +
-      '<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#resumoContainer.os-paper{width:190mm;max-width:none;margin:0 auto;padding:8mm;box-sizing:border-box;box-shadow:none}.os-header{display:flex!important;position:static!important}.os-footer{display:block!important;position:static!important}.os-box,.os-header,.os-assinaturas{break-inside:avoid;page-break-inside:avoid}.os-badge.ok{background:#e6fffa!important;color:#006d5b!important;border-color:#b2f5ea!important}.os-badge.no{background:#fff5f5!important;color:#c53030!important;border-color:#feb2b2!important}.fastcar-print-sheet{break-before:page;page-break-before:always;width:190mm;max-width:none;margin:0 auto;padding:8mm;box-sizing:border-box;border:0;box-shadow:none}.fastcar-print-sheet .os-header{display:flex!important}.fastcar-print-sheet .os-footer{display:block!important}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}}</style></head><body>' +
-      conteudoChecklist + quebra + (somenteFolha ? '<section class="fastcar-print-sheet">' : '<section class="fastcar-print-sheet">') + folhaDoc.body.innerHTML +
-      '</section></body></html>';
-
+      '<style>@page{size:A4;margin:1cm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}}</style></head><body>' +
+      conteudoChecklist + quebra + folhaDoc.querySelector(".os-paper").outerHTML + '</body></html>';
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
     w.onload = () => {
       const imagens = Array.from(w.document.images);
       Promise.all(imagens.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
         img.onload = resolve; img.onerror = resolve;
       }))).then(() => { w.focus(); w.print(); });
     };
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
   };
 
   window.baixarFolhaPecasServicos = function () {

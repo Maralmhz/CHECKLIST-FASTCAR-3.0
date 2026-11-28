@@ -249,13 +249,15 @@ async function salvarChecklist() {
         }
     }
 
+const checklistsExistentes = JSON.parse(localStorage.getItem('checklists') || '[]');
+const checklistAnterior = checklistsExistentes.find(c => String(c.id) === String(checklistEmEdicaoId));
 const checklist = {
     id: checklistEmEdicaoId || Date.now(),
-    data_criacao: (JSON.parse(localStorage.getItem('checklists') || '[]').find(c => String(c.id) === String(checklistEmEdicaoId)) || {}).data_criacao || new Date().toISOString(),
+    data_criacao: checklistAnterior?.data_criacao || new Date().toISOString(),
     atualizado_em: new Date().toISOString(),
-    oficina_id: window.OFICINA_CONFIG.oficina_id || "sem_identificacao",
-    data_criacao: new Date().toISOString(),
-    ...formData
+    oficina_id: window.OFICINA_CONFIG?.oficina_id || "sem_identificacao",
+    ...formData,
+    ...(window.__fastcarOrcamentoEmConversao ? { orcamento_id: window.__fastcarOrcamentoEmConversao } : {})
 };
 
     

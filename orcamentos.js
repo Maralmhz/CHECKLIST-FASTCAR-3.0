@@ -139,6 +139,7 @@
   if (typeof salvarChecklistOriginal === "function") {
     window.salvarChecklist = async function () {
       const convertido = orcamentoConvertidoId;
+      if (!document.getElementById("placa").value.trim()) { alert("Preencha a placa antes de salvar o checklist."); return; }
       await salvarChecklistOriginal();
       if (convertido) {
         const lista = ler("orcamentos");
@@ -147,6 +148,7 @@
         const maisRecente = checks.slice().sort((a, b) => new Date(b.data_criacao) - new Date(a.data_criacao))[0];
         if (o) { o.status = "convertido"; o.checklist_id = maisRecente && maisRecente.id || null; o.atualizado_em = new Date().toISOString(); gravar("orcamentos", lista); }
         orcamentoConvertidoId = null;
+        window.carregarHistorico();
       }
     };
   }

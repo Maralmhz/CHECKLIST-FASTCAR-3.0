@@ -14,7 +14,7 @@
     dados.id = "dadosOrcamentoRapido";
     dados.className = "fastcar-budget-meta";
     dados.style.display = "none";
-    dados.innerHTML = '<div class="section-title">DADOS DO ORÇAMENTO (OPCIONAL)</div><div class="form-row"><div class="form-group"><label for="orcCliente">Cliente</label><input id="orcCliente" type="text" placeholder="Nome do cliente"></div><div class="form-group"><label for="orcPlaca">Placa</label><input id="orcPlaca" type="text" maxlength="8" placeholder="ABC1D23"></div></div><div class="form-row"><div class="form-group"><label for="orcModelo">Veículo / Modelo</label><input id="orcModelo" type="text" placeholder="Marca e modelo"></div><div class="form-group"><label for="orcChassi">Chassi (opcional)</label><input id="orcChassi" type="text" maxlength="17" placeholder="Chassi"></div></div><p style="font-size:12px;color:#666">Você pode completar esses dados ao transformar o orçamento em checklist.</p>';
+    dados.innerHTML = '<div class="section-title">DADOS DO ORÇAMENTO (OPCIONAL)</div><div class="form-row"><div class="form-group"><label for="orcCliente">Cliente</label><input id="orcCliente" type="text" placeholder="Nome do cliente"></div><div class="form-group"><label for="orcPlaca">Placa</label><input id="orcPlaca" type="text" maxlength="8" placeholder="ABC1D23"></div></div><div class="form-row"><div class="form-group"><label for="orcOrigemAtendimento">Associação / seguradora / particular</label><input id="orcOrigemAtendimento" type="text" list="lista-origens-orcamento" placeholder="Selecione ou digite o nome"><datalist id="lista-origens-orcamento"><option value="Porto Mais"></option><option value="FR Brasil"></option><option value="Bradesco Seguros"></option><option value="Porto Seguro"></option><option value="Particular"></option></datalist></div></div><div class="form-row"><div class="form-group"><label for="orcModelo">Veículo / Modelo</label><input id="orcModelo" type="text" placeholder="Marca e modelo"></div><div class="form-group"><label for="orcChassi">Chassi (opcional)</label><input id="orcChassi" type="text" maxlength="17" placeholder="Chassi"></div></div><p style="font-size:12px;color:#666">Você pode completar esses dados ao transformar o orçamento em checklist.</p>';
     const titulo = aba.querySelector(".section-title");
     titulo.insertAdjacentElement("afterend", dados);
     const tabela = aba.querySelector("#tabelaPecas");
@@ -43,7 +43,7 @@
     if (dados) dados.style.display = modoAtual === "orcamento" ? "block" : "none";
     if (acoes) acoes.style.display = modoAtual === "orcamento" ? "flex" : "none";
     if (modoAtual === "orcamento") {
-      ["orcCliente", "orcPlaca", "orcModelo", "orcChassi"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+      ["orcCliente", "orcPlaca", "orcModelo", "orcChassi", "orcOrigemAtendimento"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
       window.__fastcarOrcamentoEmConversao = null;
       itensOrcamento = [];
       renderizarTabela();
@@ -97,6 +97,7 @@
     const orcamento = {
       id: "orc-" + Date.now(), tipo: "orcamento", data_criacao: agora, atualizado_em: agora,
       nome_cliente: document.getElementById("orcCliente").value.trim(),
+      origem_atendimento: document.getElementById("orcOrigemAtendimento").value.trim(),
       placa: document.getElementById("orcPlaca").value.trim().toUpperCase(),
       modelo: document.getElementById("orcModelo").value.trim(),
       chassi: document.getElementById("orcChassi").value.trim(),
@@ -122,7 +123,7 @@
     window.__fastcarOrcamentoEmConversao = orcamento.id;
     const preencher = (id, valor) => { const el = document.getElementById(id); if (el) el.value = valor || ""; };
     preencher("placa", orcamento.placa); preencher("modelo", orcamento.modelo);
-    preencher("chassi", orcamento.chassi); preencher("nome_cliente", orcamento.nome_cliente);
+    preencher("chassi", orcamento.chassi); preencher("nome_cliente", orcamento.nome_cliente); preencher("origem_atendimento", orcamento.origem_atendimento);
     itensOrcamento = (orcamento.itensOrcamento || []).map(i => ({ ...i }));
     renderizarTabela();
     document.getElementById("dadosOrcamentoRapido").style.display = "none";

@@ -223,6 +223,8 @@ function switchTab(tabId) {
     if (tabId === 'orcamento') atualizarResumoVeiculo();
 }
 
+let checklistEmEdicaoId = null;
+
 async function salvarChecklist() {
     const placa = document.getElementById('placa').value;
     if (!placa) {
@@ -248,7 +250,9 @@ async function salvarChecklist() {
     }
 
 const checklist = {
-    id: Date.now(),
+    id: checklistEmEdicaoId || Date.now(),
+    data_criacao: (JSON.parse(localStorage.getItem('checklists') || '[]').find(c => String(c.id) === String(checklistEmEdicaoId)) || {}).data_criacao || new Date().toISOString(),
+    atualizado_em: new Date().toISOString(),
     oficina_id: window.OFICINA_CONFIG.oficina_id || "sem_identificacao",
     data_criacao: new Date().toISOString(),
     ...formData
@@ -261,7 +265,9 @@ const checklist = {
     
     // 1. SALVAR LOCALMENTE (SEMPRE)
     let checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
-    checklists.push(checklist);
+    const indiceExistente = checklists.findIndex(c => String(c.id) === String(checklist.id));
+    if (indiceExistente >= 0) checklists[indiceExistente] = checklist;
+    else checklists.push(checklist);
     localStorage.setItem('checklists', JSON.stringify(checklists));
 
     // Feedback Visual
@@ -289,6 +295,7 @@ const checklist = {
 
     // Limpeza e reset
     itensOrcamento = [];
+    checklistEmEdicaoId = null;
     renderizarTabela();
 
     alert("✅ Checklist salvo com sucesso no Histórico" + msgExtra);
@@ -338,6 +345,7 @@ function carregarChecklist(id) {
     if (!item) return;
 
     switchTab('novo-checklist');
+    checklistEmEdicaoId = item.id;
 
     if (item.nome_cliente && !item.nomecliente) item.nomecliente = item.nome_cliente;
 

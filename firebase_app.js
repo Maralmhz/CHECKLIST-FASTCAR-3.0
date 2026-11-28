@@ -162,7 +162,7 @@ export async function buscarOrcamentosNuvem() {
     const { db } = await initFirebase();
     const { collection, getDocs, query, orderBy, limit } = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js");
     const now = new Date();
-    const periods = [new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() - 1, 1)];
+    const periods = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - i, 1));
     const groups = await Promise.all(periods.map(async date => {
         const year = String(date.getFullYear());
         const month = String(date.getMonth() + 1).padStart(2, "0");

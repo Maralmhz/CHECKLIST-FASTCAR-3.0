@@ -86,7 +86,8 @@
     const valor = id => (document.getElementById(id)?.value || "").trim();
     const cfg = window.OFICINA_CONFIG || {};
     const logoOficina = document.getElementById("logo-oficina");
-    const logoSrc = logoOficina?.currentSrc || logoOficina?.src || "";\n    const cabecalhoOriginal = obterCabecalhoOriginal();
+    const logoSrc = logoOficina?.currentSrc || logoOficina?.src || "";
+    const cabecalhoOriginal = obterCabecalhoOriginal();
     const pecas = (itensOrcamento || []).filter(i => i.tipo === "peca");
     const servicos = (itensOrcamento || []).filter(i => i.tipo === "servico");
     const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));

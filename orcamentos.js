@@ -89,6 +89,10 @@
     try {
       if (typeof renderizarTabela === "function") renderizarTabela();
       if (typeof atualizarResumoOS === "function") atualizarResumoOS();
+      // Usa exatamente o identificador exibido no cabeçalho da OS: placa + data.
+      const numeroOS = typeof window.gerarNumeroOS === "function"
+        ? window.gerarNumeroOS()
+        : ((placa.replace(/[^A-Z0-9]/g, "") || "OS") + "-" + new Date().toLocaleDateString("pt-BR").replace(/\\//g, "-"));
       const resumo = document.getElementById("resumoContainer");
       const pegar = seletor => resumo?.querySelector(seletor)?.cloneNode(true) || null;
       const cabecalho = pegar("#header-pag2");
@@ -125,7 +129,7 @@
         '<style>@page{size:A4;margin:1cm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.os-paper{margin:0 auto!important;max-width:800px;box-shadow:none!important}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 15px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar button.whatsapp{background:#25D366;color:#fff}.fastcar-budget-toolbar button svg{width:20px;height:20px;flex:0 0 20px}@media print{.fastcar-budget-toolbar{display:none!important}.os-total-row::before{content:none!important;display:none!important;page-break-before:auto!important;break-before:auto!important;margin:0!important}.os-total-row{margin-top:6px!important;padding:7px 10px!important}.os-total-value{font-size:16px!important}.os-assinaturas{margin-top:14px!important;gap:24px!important}.os-footer{margin-top:8px!important}.os-header{margin-bottom:8px!important;padding-bottom:7px!important}.os-header-left{gap:10px!important}.os-logo{width:68px!important;height:68px!important}#containerTabelasOrcamento{margin-bottom:4px!important}.os-table-header{margin-bottom:3px!important}.os-table th,.os-table td{padding:4px!important;font-size:10px!important;line-height:1.15!important}.os-table{font-size:10px!important}.os-table tr{break-inside:avoid!important;page-break-inside:avoid!important}}</style></head><body>' +
         '<div class="fastcar-budget-toolbar"><button type="button" id="imprimirFolha">🖨️ Imprimir / salvar PDF</button><button type="button" class="whatsapp" id="compartilharFolha"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.8l6.7-1.7A12.6 12.6 0 1 0 16 3.2Zm0 22.9c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.2 10.2 0 1 1 16 26.1Zm5.6-7.6c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.3 8.3 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4 2.4 3.7 5.8 5c.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.4Z"/></svg> Compartilhar no WhatsApp</button></div>' +
         folha.outerHTML + '</body></html>';
-      return { html, texto, placa: placa || "veiculo" };
+      return { html, texto, placa: placa || "veiculo", numeroOS };
     } finally {
       Object.keys(anteriores).forEach(id => {
         const el = document.getElementById(id);
@@ -260,7 +264,7 @@
     if (!itensOrcamento || !itensOrcamento.length) throw new Error("Adicione peças ou serviços antes de compartilhar.");
     if (typeof window.html2pdf !== "function") throw new Error("O gerador de PDF não foi carregado.");
     const dados = dadosFolhaPecasServicos();
-    const nome = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".pdf";
+    const nome = "OS-" + String(dados.numeroOS).replace(/[^A-Z0-9-]/gi, "") + ".pdf";
     const doc = new DOMParser().parseFromString(dados.html, "text/html");
     const folha = doc.querySelector(".os-paper");
     if (!folha) throw new Error("Não foi possível montar a folha para gerar o PDF.");

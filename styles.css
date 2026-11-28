@@ -1784,4 +1784,33 @@ text-align: left;
   .os-info-bar { padding: 11px 15px !important; }
 }
 
+
+/* FASTCAR — seleção visual do tipo de item no orçamento */
+@media screen {
+  #orcamento .checkbox-item input[type="radio"] + label {
+    min-height: 48px;
+    border: 2px solid #dfe3e8 !important;
+    border-radius: 9px !important;
+    background: #f7f8fa !important;
+    color: #59616d !important;
+    font-weight: 700;
+    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
+  }
+  #orcamento #tipoPeca:checked + label {
+    background: #0056b3 !important;
+    border-color: #0056b3 !important;
+    color: #fff !important;
+    box-shadow: 0 3px 10px rgba(0,86,179,.22) !important;
+  }
+  #orcamento #tipoServico:checked + label {
+    background: #e41616 !important;
+    border-color: #e41616 !important;
+    color: #fff !important;
+    box-shadow: 0 3px 10px rgba(228,22,22,.20) !important;
+  }
+  #orcamento .checkbox-item input[type="radio"]:focus-visible + label {
+    outline: 3px solid rgba(0,0,0,.22);
+    outline-offset: 2px;
+  }
+}
 </style>

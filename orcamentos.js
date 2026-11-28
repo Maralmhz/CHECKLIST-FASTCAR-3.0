@@ -192,9 +192,8 @@
       .catch(erro => {
         console.error("Falha ao preparar PDF para compartilhamento:", erro);
         if (!w || w.closed) return;
-        botaoCompartilhar.disabled = false;
+        botaoCompartilhar.disabled = true;
         botaoCompartilhar.textContent = "PDF indisponível — use imprimir";
-        botaoCompartilhar.addEventListener("click", () => w.alert("Não foi possível preparar o PDF. Use Imprimir / salvar PDF."));
       });
   }
 

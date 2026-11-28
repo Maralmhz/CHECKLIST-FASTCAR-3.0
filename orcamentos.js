@@ -43,6 +43,7 @@
     if (acoes) acoes.style.display = modoAtual === "orcamento" ? "flex" : "none";
     if (modoAtual === "orcamento") {
       ["orcCliente", "orcPlaca", "orcModelo", "orcChassi"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+      window.__fastcarOrcamentoEmConversao = null;
       itensOrcamento = [];
       renderizarTabela();
       switchTab("orcamento");
@@ -99,9 +100,10 @@
     const orcamento = ler("orcamentos").find(o => String(o.id) === String(id));
     if (!orcamento) return;
     orcamentoConvertidoId = orcamento.id;
+    window.__fastcarOrcamentoEmConversao = orcamento.id;
     const preencher = (id, valor) => { const el = document.getElementById(id); if (el) el.value = valor || ""; };
     preencher("placa", orcamento.placa); preencher("modelo", orcamento.modelo);
-    preencher("chassi", orcamento.chassi); preencher("nomecliente", orcamento.nome_cliente);
+    preencher("chassi", orcamento.chassi); preencher("nome_cliente", orcamento.nome_cliente);
     itensOrcamento = (orcamento.itensOrcamento || []).map(i => ({ ...i }));
     renderizarTabela();
     document.getElementById("dadosOrcamentoRapido").style.display = "none";
@@ -119,7 +121,9 @@
       carregarOriginal();
       const destino = document.getElementById("checklistsList");
       if (!destino) return;
-      ler("orcamentos").forEach(o => {
+      const orcamentosLocais = ler("orcamentos");
+      if (orcamentosLocais.length) { const vazio = document.getElementById("emptyMessage"); if (vazio) vazio.style.display = "none"; }
+      orcamentosLocais.forEach(o => {
         const card = document.createElement("div"); card.className = "checklist-item";
         const info = document.createElement("div"); info.className = "checklist-info";
         const h = document.createElement("h4"); h.textContent = (o.placa || "SEM PLACA") + " — ORÇAMENTO";
@@ -146,9 +150,13 @@
         const lista = ler("orcamentos");
         const o = lista.find(x => String(x.id) === String(convertido));
         const checks = ler("checklists");
-        const maisRecente = checks.slice().sort((a, b) => new Date(b.data_criacao) - new Date(a.data_criacao))[0];
-        if (o) { o.status = "convertido"; o.checklist_id = maisRecente && maisRecente.id || null; o.atualizado_em = new Date().toISOString(); gravar("orcamentos", lista); }
-        orcamentoConvertidoId = null;
+        const checklistGerado = checks.find(c => String(c.orcamento_id) === String(convertido));
+        if (o && checklistGerado) {
+          o.status = "convertido"; o.checklist_id = checklistGerado.id; o.atualizado_em = new Date().toISOString(); gravar("orcamentos", lista);
+          try { const firebase = await import("./firebase_app.js"); if (firebase.salvarOrcamentoNoFirebase) await firebase.salvarOrcamentoNoFirebase(o); }
+          catch (e) { console.warn("Orçamento convertido localmente; atualização na nuvem pendente:", e); }
+        }
+        orcamentoConvertidoId = null; window.__fastcarOrcamentoEmConversao = null;
         window.carregarHistorico();
       }
     };

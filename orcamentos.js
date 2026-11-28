@@ -78,10 +78,10 @@
     const linhas = (lista) => lista.length
       ? lista.map(i => '<tr><td>' + esc(i.descricao) + '</td><td class="valor">' + moeda(i.valor) + '</td></tr>').join("")
       : '<tr><td colspan="2" class="vazio">Nenhum item informado</td></tr>';
-    const cliente = valor("orcCliente") || "Não informado";
-    const placa = valor("orcPlaca").toUpperCase() || "Não informada";
-    const modelo = valor("orcModelo") || "Não informado";
-    const origem = valor("orcOrigemAtendimento");
+    const cliente = valor("orcCliente") || valor("nome_cliente") || "Não informado";
+    const placa = (valor("orcPlaca") || valor("placa")).toUpperCase() || "Não informada";
+    const modelo = valor("orcModelo") || valor("modelo") || "Não informado";
+    const origem = valor("orcOrigemAtendimento") || valor("origem_atendimento");
     const data = new Date().toLocaleDateString("pt-BR");
     const totalPecas = total(pecas), totalServicos = total(servicos);
     const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' + esc(placa) + '</title><style>*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#222;margin:0;padding:28px;max-width:850px;margin:auto}header{border-bottom:3px solid #2456a6;padding-bottom:12px;margin-bottom:18px}h1{font-size:21px;margin:0 0 5px;color:#2456a6}h2{font-size:16px;margin:22px 0 8px}p{margin:5px 0}.dados{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f5f6f8;padding:12px;border-radius:7px}.dados strong{display:block;font-size:11px;color:#666;margin-bottom:3px}table{width:100%;border-collapse:collapse}td{padding:9px 7px;border-bottom:1px solid #ddd}td.valor{text-align:right;white-space:nowrap;width:130px}.vazio{color:#777;font-style:italic}.subtotal{text-align:right;font-weight:bold;margin:8px 0 18px}.total{margin-top:20px;padding:13px;background:#eef2f8;text-align:right;font-size:18px;font-weight:bold}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold;cursor:pointer}.toolbar .sec{background:#555}@media print{body{padding:0}.toolbar{display:none}}@media(max-width:520px){body{padding:16px}.dados{grid-template-columns:1fr}}</style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div><header><h1>' + esc(cfg.nome || "PEÇAS E SERVIÇOS") + '</h1><p>RELAÇÃO DE PEÇAS E MÃO DE OBRA / SERVIÇOS</p><p>Emitido em ' + data + '</p></header><div class="dados"><div><strong>CLIENTE</strong>' + esc(cliente) + '</div><div><strong>PLACA</strong>' + esc(placa) + '</div><div><strong>VEÍCULO</strong>' + esc(modelo) + '</div><div><strong>ASSOCIAÇÃO / SEGURADORA / PARTICULAR</strong>' + esc(origem || "Não informado") + '</div></div><h2>PEÇAS</h2><table>' + linhas(pecas) + '</table><div class="subtotal">Subtotal de peças: ' + moeda(totalPecas) + '</div><h2>MÃO DE OBRA / SERVIÇOS</h2><table>' + linhas(servicos) + '</table><div class="subtotal">Subtotal de serviços: ' + moeda(totalServicos) + '</div><div class="total">TOTAL GERAL: ' + moeda(total(pecas.concat(servicos))) + '</div></body></html>';
@@ -109,6 +109,54 @@
     w.document.getElementById("copiarServicosPdf").addEventListener("click", () => copiarLista("servico"));
     w.focus();
   }
+
+  // Impressão nativa: mantém textos selecionáveis e copiáveis no PDF.
+  window.gerarPDFResumo = function () {
+    if (typeof atualizarResumoOS === "function") atualizarResumoOS();
+    const resumo = document.getElementById("resumoContainer");
+    if (!resumo) { alert("Não foi possível localizar o checklist para impressão."); return; }
+
+    const somenteFolha = !window.confirm(
+      "Como deseja gerar o PDF?\n\nOK — Checklist completo + folha separada de peças e serviços.\nCancelar — Somente a folha de peças e serviços."
+    );
+    if (!somenteFolha && (!itensOrcamento || !itensOrcamento.length)) {
+      alert("Não há peças ou serviços cadastrados para montar a folha separada.");
+      return;
+    }
+    if (somenteFolha && (!itensOrcamento || !itensOrcamento.length)) {
+      alert("Não há peças ou serviços cadastrados para imprimir.");
+      return;
+    }
+
+    const dados = dadosFolhaPecasServicos();
+    const parser = new DOMParser();
+    const folhaDoc = parser.parseFromString(dados.html, "text/html");
+    const toolbar = folhaDoc.querySelector(".toolbar");
+    if (toolbar) toolbar.remove();
+
+    const w = window.open("", "_blank");
+    if (!w) { alert("Permita a abertura de janelas para gerar o PDF."); return; }
+
+    const estilos = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+      .map(link => '<link rel="stylesheet" href="' + link.href + '">').join("");
+    const conteudoChecklist = somenteFolha ? "" : resumo.cloneNode(true).outerHTML;
+    const quebra = somenteFolha ? "" : '<div class="force-page-break"></div>';
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OS-' +
+      String(dados.placa).replace(/[^A-Z0-9-]/gi, "") + '</title>' + estilos +
+      '<style>@page{size:A4;margin:10mm}html,body{background:#fff!important;margin:0!important;padding:0!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fastcar-print-sheet{break-before:page;page-break-before:always;padding:8mm;box-sizing:border-box}.fastcar-print-sheet .toolbar{display:none!important}#resumoContainer{margin:0!important;max-width:none!important;box-shadow:none!important;border:0!important}.force-page-break{break-before:page!important;page-break-before:always!important;height:0!important}@media print{button,.no-pdf,.tabs{display:none!important}}</style></head><body>' +
+      conteudoChecklist + quebra + '<section class="fastcar-print-sheet">' + folhaDoc.body.innerHTML +
+      '</section></body></html>';
+
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.onload = () => {
+      const imagens = Array.from(w.document.images);
+      Promise.all(imagens.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+        img.onload = resolve; img.onerror = resolve;
+      }))).then(() => { w.focus(); w.print(); });
+    };
+  };
 
   window.baixarFolhaPecasServicos = function () {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de baixar."); return; }

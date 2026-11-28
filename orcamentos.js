@@ -147,15 +147,15 @@
       conteudoChecklist + quebra + '<section class="fastcar-print-sheet">' + folhaDoc.body.innerHTML +
       '</section></body></html>';
 
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
     w.onload = () => {
       const imagens = Array.from(w.document.images);
       Promise.all(imagens.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
         img.onload = resolve; img.onerror = resolve;
       }))).then(() => { w.focus(); w.print(); });
     };
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
   };
 
   window.baixarFolhaPecasServicos = function () {

@@ -69,37 +69,64 @@
     }
   };
 
-  function imprimirOrcamentoRapido() {
-    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de imprimir."); return; }
-    const w = window.open("", "_blank");
-    if (!w) { alert("Permita a abertura de janelas para imprimir o orçamento."); return; }
+  function dadosFolhaPecasServicos() {
+    const valor = id => (document.getElementById(id)?.value || "").trim();
     const cfg = window.OFICINA_CONFIG || {};
-    w.document.open();
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Orçamento</title><style>body{font:14px Arial;padding:28px;color:#222}header{border-bottom:3px solid #2456a6;padding-bottom:14px;margin-bottom:22px}table{width:100%;border-collapse:collapse;margin-bottom:20px}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.valor{text-align:right}.total{text-align:right;font-size:22px;font-weight:bold;border-top:2px solid #222;padding-top:14px}.toolbar{display:flex;gap:10px;margin:0 0 22px}.toolbar button{padding:10px 14px;border:0;border-radius:6px;background:#2456a6;color:white;font-weight:bold;cursor:pointer}@media print{.toolbar{display:none}body{padding:0}}</style></head><body><div class="toolbar"><button type="button" id="copiarPecasPdf">Copiar peças</button><button type="button" id="copiarServicosPdf">Copiar serviços</button></div><header><h1 id="oficina"></h1><p id="contato"></p><h2>ORÇAMENTO</h2><p id="data"></p></header><p>Cliente: <span id="cliente"></span></p><p>Veículo: <span id="modelo"></span> | Placa: <span id="placa"></span></p><p>Chassi: <span id="chassi"></span></p><h3>PEÇAS</h3><table><tbody id="pecas"></tbody></table><h3>MÃO DE OBRA / SERVIÇOS</h3><table><tbody id="servicos"></tbody></table><div class="total" id="total"></div><p style="margin-top:45px;text-align:center;color:#777">Orçamento sujeito à confirmação pela oficina.</p></body></html>');
-    w.document.close();
-    const set = (id, value) => { w.document.getElementById(id).textContent = value || "Não informado"; };
-    set("oficina", cfg.nome || "OFICINA"); set("contato", [cfg.endereco, cfg.telefone].filter(Boolean).join(" | "));
-    set("data", "Emitido em " + new Date().toLocaleString("pt-BR"));
-    set("cliente", document.getElementById("orcCliente").value); set("modelo", document.getElementById("orcModelo").value);
-    set("placa", document.getElementById("orcPlaca").value); set("chassi", document.getElementById("orcChassi").value);
-    const addRows = (id, itens) => { const body = w.document.getElementById(id); itens.forEach(item => { const tr = w.document.createElement("tr"); const desc = w.document.createElement("td"); const valor = w.document.createElement("td"); desc.textContent = item.descricao; valor.textContent = moeda(item.valor); valor.className = "valor"; tr.append(desc, valor); body.appendChild(tr); }); };
-    addRows("pecas", itensOrcamento.filter(i => i.tipo === "peca")); addRows("servicos", itensOrcamento.filter(i => i.tipo === "servico"));
-    set("total", "TOTAL GERAL: " + moeda(total(itensOrcamento)));
-    const copiarNoPdf = async (tipo) => {
-      const lista = itensOrcamento.filter(item => item.tipo === tipo);
-      const titulo = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
-      if (!lista.length) { w.alert("Não há " + titulo.toLowerCase() + " neste orçamento."); return; }
-      const texto = [titulo, ...lista.map(item => item.descricao + " — " + moeda(item.valor)), "", "TOTAL: " + moeda(total(lista))].join("\\n");
-      try { await w.navigator.clipboard.writeText(texto); w.alert("Lista de " + titulo.toLowerCase() + " copiada!"); }
-      catch (e) {
-        const campo = w.document.createElement("textarea"); campo.value = texto; w.document.body.appendChild(campo); campo.select();
-        const ok = w.document.execCommand("copy"); campo.remove(); w.alert(ok ? "Lista copiada!" : "Não foi possível copiar neste navegador.");
-      }
-    };
-    w.document.getElementById("copiarPecasPdf").addEventListener("click", () => copiarNoPdf("peca"));
-    w.document.getElementById("copiarServicosPdf").addEventListener("click", () => copiarNoPdf("servico"));
-    w.focus();
+    const pecas = (itensOrcamento || []).filter(i => i.tipo === "peca");
+    const servicos = (itensOrcamento || []).filter(i => i.tipo === "servico");
+    const esc = s => String(s || "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+    const linhas = (lista) => lista.length
+      ? lista.map(i => '<tr><td>' + esc(i.descricao) + '</td><td class="valor">' + moeda(i.valor) + '</td></tr>').join("")
+      : '<tr><td colspan="2" class="vazio">Nenhum item informado</td></tr>';
+    const cliente = valor("orcCliente") || "Não informado";
+    const placa = valor("orcPlaca").toUpperCase() || "Não informada";
+    const modelo = valor("orcModelo") || "Não informado";
+    const origem = valor("orcOrigemAtendimento");
+    const data = new Date().toLocaleDateString("pt-BR");
+    const totalPecas = total(pecas), totalServicos = total(servicos);
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' + esc(placa) + '</title><style>*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#222;margin:0;padding:28px;max-width:850px;margin:auto}header{border-bottom:3px solid #2456a6;padding-bottom:12px;margin-bottom:18px}h1{font-size:21px;margin:0 0 5px;color:#2456a6}h2{font-size:16px;margin:22px 0 8px}p{margin:5px 0}.dados{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f5f6f8;padding:12px;border-radius:7px}.dados strong{display:block;font-size:11px;color:#666;margin-bottom:3px}table{width:100%;border-collapse:collapse}td{padding:9px 7px;border-bottom:1px solid #ddd}td.valor{text-align:right;white-space:nowrap;width:130px}.vazio{color:#777;font-style:italic}.subtotal{text-align:right;font-weight:bold;margin:8px 0 18px}.total{margin-top:20px;padding:13px;background:#eef2f8;text-align:right;font-size:18px;font-weight:bold}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold;cursor:pointer}.toolbar .sec{background:#555}@media print{body{padding:0}.toolbar{display:none}}@media(max-width:520px){body{padding:16px}.dados{grid-template-columns:1fr}}</style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" onclick="baixarPagina()">Baixar página</button><button class="sec" onclick="compartilharPagina()">Compartilhar</button></div><header><h1>' + esc(cfg.nome || "PEÇAS E SERVIÇOS") + '</h1><p>RELAÇÃO DE PEÇAS E MÃO DE OBRA / SERVIÇOS</p><p>Emitido em ' + data + '</p></header><div class="dados"><div><strong>CLIENTE</strong>' + esc(cliente) + '</div><div><strong>PLACA</strong>' + esc(placa) + '</div><div><strong>VEÍCULO</strong>' + esc(modelo) + '</div><div><strong>ASSOCIAÇÃO / SEGURADORA / PARTICULAR</strong>' + esc(origem || "Não informado") + '</div></div><h2>PEÇAS</h2><table>' + linhas(pecas) + '</table><div class="subtotal">Subtotal de peças: ' + moeda(totalPecas) + '</div><h2>MÃO DE OBRA / SERVIÇOS</h2><table>' + linhas(servicos) + '</table><div class="subtotal">Subtotal de serviços: ' + moeda(totalServicos) + '</div><div class="total">TOTAL GERAL: ' + moeda(total(pecas.concat(servicos))) + '</div></body></html>';
+    const texto = ["PEÇAS E SERVIÇOS", "Cliente: " + cliente, "Placa: " + placa, "Veículo: " + modelo, origem ? "Origem: " + origem : "", "", "PEÇAS", ...pecas.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalPecas), "", "MÃO DE OBRA / SERVIÇOS", ...servicos.map(i => i.descricao + " — " + moeda(i.valor)), "Subtotal: " + moeda(totalServicos), "", "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].filter((v, i, a) => v !== "" || (i > 0 && a[i-1] !== "")).join("\n");
+    return { html, texto, placa };
   }
+
+  function imprimirOrcamentoRapido() {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de abrir a folha."); return; }
+    const dados = dadosFolhaPecasServicos();
+    const w = window.open("", "_blank");
+    if (!w) { alert("Permita a abertura de janelas para abrir a folha de peças e serviços."); return; }
+    w.document.open(); w.document.write(dados.html); w.document.close(); w.focus();
+  }
+
+  window.baixarFolhaPecasServicos = function () {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de baixar."); return; }
+    const dados = dadosFolhaPecasServicos();
+    const blob = new Blob([dados.html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  };
+
+  window.compartilharFolhaPecasServicos = async function () {
+    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de compartilhar."); return; }
+    const dados = dadosFolhaPecasServicos();
+    const arquivo = new File([dados.html], "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html", { type: "text/html" });
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [arquivo] }))) {
+        await navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto, files: [arquivo] });
+      } else if (navigator.share) {
+        await navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto });
+      } else {
+        await navigator.clipboard.writeText(dados.texto);
+        alert("Seu navegador não oferece compartilhamento direto. A relação foi copiada; cole no WhatsApp ou outro aplicativo.");
+      }
+    } catch (e) {
+      if (e.name !== "AbortError") {
+        try { await navigator.clipboard.writeText(dados.texto); alert("Não foi possível abrir o compartilhamento. A relação foi copiada para você enviar."); }
+        catch (_) { alert("Não foi possível compartilhar neste navegador. Use Baixar página ou Imprimir / salvar PDF."); }
+      }
+    }
+  };
+
   async function salvarOrcamentoIndependente() {
     if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione pelo menos uma peça ou serviço antes de salvar."); return; }
     const agora = new Date().toISOString();

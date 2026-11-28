@@ -1,0 +1,1 @@
+window.iniciarModoFastCar = function(modo) { document.getElementById('telaInicialFastCar').style.display='none'; document.querySelector('.tabs').style.display='flex'; switchTab(modo === 'orcamento' ? 'orcamento' : 'novo-checklist'); };

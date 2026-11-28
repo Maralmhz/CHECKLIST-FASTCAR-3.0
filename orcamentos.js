@@ -122,8 +122,8 @@
         "TOTAL GERAL: " + moeda(total(pecas.concat(servicos)))].join("\\n");
       const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peças e serviços - ' +
         esc(placa) + '</title>' + estilos +
-        '<style>@page{size:A4;margin:1cm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.os-paper{margin:0 auto!important;max-width:800px;box-shadow:none!important}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{padding:10px 13px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar .sec{background:#555}@media print{.fastcar-budget-toolbar{display:none!important}.os-total-row::before{content:none!important;display:none!important;page-break-before:auto!important;break-before:auto!important;margin:0!important}.os-total-row{margin-top:6px!important;padding:7px 10px!important}.os-total-value{font-size:16px!important}.os-assinaturas{margin-top:14px!important;gap:24px!important}.os-footer{margin-top:8px!important}.os-header{margin-bottom:8px!important;padding-bottom:7px!important}.os-header-left{gap:10px!important}.os-logo{width:68px!important;height:68px!important}#containerTabelasOrcamento{margin-bottom:4px!important}.os-table-header{margin-bottom:3px!important}.os-table th,.os-table td{padding:4px!important;font-size:10px!important;line-height:1.15!important}.os-table{font-size:10px!important}.os-table tr{break-inside:avoid!important;page-break-inside:avoid!important}}</style></head><body>' +
-        '<div class="fastcar-budget-toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button><button class="sec" id="baixarFolha">Baixar página</button><button class="sec" id="compartilharFolha">Compartilhar / enviar</button><button class="sec" id="copiarPecasPdf">Copiar peças</button><button class="sec" id="copiarServicosPdf">Copiar serviços</button></div>' +
+        '<style>@page{size:A4;margin:1cm}html,body{margin:0;padding:0;background:#fff;color:#333;-webkit-print-color-adjust:exact;print-color-adjust:exact}.os-paper{margin:0 auto!important;max-width:800px;box-shadow:none!important}.fastcar-budget-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:800px}.fastcar-budget-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 15px;border:0;border-radius:6px;background:#2456a6;color:#fff;font-weight:bold}.fastcar-budget-toolbar button.whatsapp{background:#25D366;color:#fff}.fastcar-budget-toolbar button svg{width:20px;height:20px;flex:0 0 20px}@media print{.fastcar-budget-toolbar{display:none!important}.os-total-row::before{content:none!important;display:none!important;page-break-before:auto!important;break-before:auto!important;margin:0!important}.os-total-row{margin-top:6px!important;padding:7px 10px!important}.os-total-value{font-size:16px!important}.os-assinaturas{margin-top:14px!important;gap:24px!important}.os-footer{margin-top:8px!important}.os-header{margin-bottom:8px!important;padding-bottom:7px!important}.os-header-left{gap:10px!important}.os-logo{width:68px!important;height:68px!important}#containerTabelasOrcamento{margin-bottom:4px!important}.os-table-header{margin-bottom:3px!important}.os-table th,.os-table td{padding:4px!important;font-size:10px!important;line-height:1.15!important}.os-table{font-size:10px!important}.os-table tr{break-inside:avoid!important;page-break-inside:avoid!important}}</style></head><body>' +
+        '<div class="fastcar-budget-toolbar"><button type="button" id="imprimirFolha">🖨️ Imprimir / salvar PDF</button><button type="button" class="whatsapp" id="compartilharFolha"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.8l6.7-1.7A12.6 12.6 0 1 0 16 3.2Zm0 22.9c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.2 10.2 0 1 1 16 26.1Zm5.6-7.6c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.3 8.3 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4 2.4 3.7 5.8 5c.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.4Z"/></svg> Compartilhar no WhatsApp</button></div>' +
         folha.outerHTML + '</body></html>';
       return { html, texto, placa: placa || "veiculo" };
     } finally {
@@ -139,58 +139,14 @@
     const w = window.open("", "_blank");
     if (!w) { alert("Permita a abertura de janelas para abrir a folha de peças e serviços."); return; }
     w.document.open(); w.document.write(dados.html); w.document.close();
-    // As ações são executadas dentro da própria janela aberta para preservar
-    // a ativação do clique exigida por navigator.share e pelo clipboard.
-    w.document.getElementById("baixarFolha").addEventListener("click", () => {
-      const blob = new w.Blob([dados.html], { type: "text/html;charset=utf-8" });
-      const url = w.URL.createObjectURL(blob);
-      const a = w.document.createElement("a");
-      a.href = url;
-      a.download = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
-      w.document.body.appendChild(a); a.click(); a.remove();
-      w.setTimeout(() => w.URL.revokeObjectURL(url), 1000);
-    });
-    w.document.getElementById("compartilharFolha").addEventListener("click", async () => {
-      const nome = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
-      try {
-        if (w.navigator.share) {
-          const arquivo = new w.File([dados.html], nome, { type: "text/html" });
-          if (!w.navigator.canShare || w.navigator.canShare({ files: [arquivo] })) {
-            await w.navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto, files: [arquivo] });
-          } else {
-            await w.navigator.share({ title: "Peças e serviços - " + dados.placa, text: dados.texto });
-          }
-        } else {
-          await w.navigator.clipboard.writeText(dados.texto);
-          w.alert("Compartilhamento direto indisponível. A relação foi copiada; cole no WhatsApp ou outro aplicativo.");
-        }
-      } catch (e) {
-        if (e.name !== "AbortError") {
-          try {
-            await w.navigator.clipboard.writeText(dados.texto);
-            w.alert("Não foi possível abrir o compartilhamento. A relação foi copiada para você enviar.");
-          } catch (_) {
-            w.alert("Não foi possível compartilhar automaticamente. Use Baixar página ou copie as listas.");
-          }
-        }
+    w.document.getElementById("imprimirFolha").addEventListener("click", () => w.print());
+    w.document.getElementById("compartilharFolha").addEventListener("click", () => {
+      if (!window.compartilharFolhaPecasServicos) {
+        w.alert("A função de gerar PDF não está disponível. Atualize a página e tente novamente.");
+        return;
       }
+      window.compartilharFolhaPecasServicos();
     });
-    const copiarLista = async tipo => {
-      const lista = (itensOrcamento || []).filter(i => i.tipo === tipo);
-      const titulo = tipo === "peca" ? "PEÇAS" : "SERVIÇOS";
-      if (!lista.length) { w.alert("Não há " + titulo.toLowerCase() + " cadastrados."); return; }
-      const conteudo = [titulo, ...lista.map(i => i.descricao + " — " + moeda(i.valor)), "", "TOTAL: " + moeda(total(lista))].join("\\n");
-      try { await w.navigator.clipboard.writeText(conteudo); w.alert("Lista de " + titulo.toLowerCase() + " copiada!"); }
-      catch (_) {
-        const campo = w.document.createElement("textarea");
-        campo.value = conteudo; campo.style.position = "fixed"; campo.style.opacity = "0";
-        w.document.body.appendChild(campo); campo.select();
-        const ok = w.document.execCommand("copy"); campo.remove();
-        w.alert(ok ? "Lista de " + titulo.toLowerCase() + " copiada!" : "Não foi possível copiar neste navegador.");
-      }
-    };
-    w.document.getElementById("copiarPecasPdf").addEventListener("click", () => copiarLista("peca"));
-    w.document.getElementById("copiarServicosPdf").addEventListener("click", () => copiarLista("servico"));
     w.focus();
   }
 
@@ -240,15 +196,6 @@
         img.onload = resolve; img.onerror = resolve;
       }))).then(() => { w.focus(); w.print(); });
     };
-  };
-
-  window.baixarFolhaPecasServicos = function () {
-    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de baixar."); return; }
-    const dados = dadosFolhaPecasServicos();
-    const blob = new Blob([dados.html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".html";
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   };
 
   window.compartilharFolhaPecasServicos = async function () {

@@ -157,6 +157,25 @@ export async function salvarOrcamentoNoFirebase(orcamento) {
     await setDoc(doc(db, caminho, String(orcamento.id)), dados, { merge: true });
 }
 
+
+export async function buscarOrcamentosNuvem() {
+    const { db } = await initFirebase();
+    const { collection, getDocs, query, orderBy, limit } = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js");
+    const now = new Date();
+    const periods = [new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() - 1, 1)];
+    const groups = await Promise.all(periods.map(async date => {
+        const year = String(date.getFullYear());
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const ref = collection(db, "oficinas/" + getOficinaId() + "/orcamentos/" + year + "/" + month);
+        const q = query(ref, orderBy("data_criacao", "desc"), limit(100));
+        const snap = await getDocs(q);
+        return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }));
+    const map = new Map();
+    groups.flat().forEach(item => map.set(String(item.id), item));
+    return Array.from(map.values());
+}
+
 export async function buscarChecklistsMes(ano, mes, limite = 20) {
     const { db } = await initFirebase();
     const { collection, getDocs, query, orderBy, limit } = await import(

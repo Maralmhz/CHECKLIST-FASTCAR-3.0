@@ -139,15 +139,74 @@
     const w = window.open("", "_blank");
     if (!w) { alert("Permita a abertura de janelas para abrir a folha de peças e serviços."); return; }
     w.document.open(); w.document.write(dados.html); w.document.close();
+
+    const botaoCompartilhar = w.document.getElementById("compartilharFolha");
+    botaoCompartilhar.disabled = true;
+    botaoCompartilhar.textContent = "Preparando PDF...";
+
     w.document.getElementById("imprimirFolha").addEventListener("click", () => w.print());
-    w.document.getElementById("compartilharFolha").addEventListener("click", () => {
-      if (!window.compartilharFolhaPecasServicos) {
-        w.alert("A função de gerar PDF não está disponível. Atualize a página e tente novamente.");
+    botaoCompartilhar.addEventListener("click", () => {
+      const preparado = w.__fastcarPdfShareData;
+      if (!preparado) {
+        w.alert("O PDF ainda está sendo preparado. Aguarde alguns segundos e tente novamente.");
         return;
       }
-      window.compartilharFolhaPecasServicos();
+      const arquivo = preparado.file;
+      const compartilhar = w.navigator.share;
+      if (typeof compartilhar === "function" &&
+          (!w.navigator.canShare || w.navigator.canShare({ files: [arquivo] }))) {
+        // A chamada ao Web Share API acontece diretamente no clique da janela
+        // que o usuário está vendo, preservando a ativação exigida pelo Android.
+        try {
+          const acao = compartilhar.call(w.navigator, {
+            title: "Peças e serviços - " + preparado.placa,
+            text: "Segue o PDF de peças e serviços.",
+            files: [arquivo]
+          });
+          Promise.resolve(acao).catch(erro => {
+            if (erro && erro.name !== "AbortError") {
+              w.console.error("Falha ao abrir compartilhamento:", erro);
+              baixarPdfPreparado(w, preparado);
+            }
+          });
+        } catch (erro) {
+          w.console.error("Falha ao abrir compartilhamento:", erro);
+          baixarPdfPreparado(w, preparado);
+        }
+      } else {
+        baixarPdfPreparado(w, preparado);
+        w.alert("Este navegador não permite compartilhar arquivos diretamente. O PDF foi baixado; agora é só anexá-lo no WhatsApp.");
+      }
     });
+
     w.focus();
+    // O arquivo é gerado antes do clique. Assim, o clique do usuário chama
+    // navigator.share sem aguardar html2pdf e sem perder a ativação do navegador.
+    window.prepararPDFCompartilhamentoFolhaPecasServicos()
+      .then(preparado => {
+        if (!w || w.closed) return;
+        w.__fastcarPdfShareData = preparado;
+        botaoCompartilhar.disabled = false;
+        botaoCompartilhar.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.6 12.6 0 0 0 5.2 22.3L3.5 28.8l6.7-1.7A12.6 12.6 0 1 0 16 3.2Zm0 22.9c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.2 10.2 0 1 1 16 26.1Zm5.6-7.6c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.3 8.3 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.1c-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4 2.4 3.7 5.8 5c.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.6-.4Z"/></svg> Compartilhar no WhatsApp';
+      })
+      .catch(erro => {
+        console.error("Falha ao preparar PDF para compartilhamento:", erro);
+        if (!w || w.closed) return;
+        botaoCompartilhar.disabled = false;
+        botaoCompartilhar.textContent = "PDF indisponível — use imprimir";
+        botaoCompartilhar.addEventListener("click", () => w.alert("Não foi possível preparar o PDF. Use Imprimir / salvar PDF."));
+      });
+  }
+
+  function baixarPdfPreparado(janela, preparado) {
+    const url = janela.URL.createObjectURL(preparado.blob);
+    const link = janela.document.createElement("a");
+    link.href = url;
+    link.download = preparado.nome;
+    janela.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    janela.setTimeout(() => janela.URL.revokeObjectURL(url), 3000);
   }
 
   // Impressão nativa: reaproveita integralmente o HTML original da OS.
@@ -198,17 +257,14 @@
     };
   };
 
-  window.compartilharFolhaPecasServicos = async function () {
-    if (!itensOrcamento || !itensOrcamento.length) { alert("Adicione peças ou serviços antes de compartilhar."); return; }
-    if (typeof window.html2pdf !== "function") {
-      alert("O gerador de PDF não foi carregado. Use Imprimir / salvar PDF enquanto isso.");
-      return;
-    }
+  window.prepararPDFCompartilhamentoFolhaPecasServicos = async function () {
+    if (!itensOrcamento || !itensOrcamento.length) throw new Error("Adicione peças ou serviços antes de compartilhar.");
+    if (typeof window.html2pdf !== "function") throw new Error("O gerador de PDF não foi carregado.");
     const dados = dadosFolhaPecasServicos();
     const nome = "pecas-servicos-" + (dados.placa.replace(/[^A-Z0-9-]/g, "") || "veiculo") + ".pdf";
     const doc = new DOMParser().parseFromString(dados.html, "text/html");
     const folha = doc.querySelector(".os-paper");
-    if (!folha) { alert("Não foi possível montar a folha para gerar o PDF."); return; }
+    if (!folha) throw new Error("Não foi possível montar a folha para gerar o PDF.");
 
     // Reutiliza o HTML e o CSS originais da folha para manter o visual aprovado.
     const area = document.createElement("div");
@@ -228,23 +284,8 @@
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"] }
       }).from(area.firstElementChild).outputPdf("blob");
-
       const arquivo = new File([blob], nome, { type: "application/pdf" });
-      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [arquivo] }))) {
-        await navigator.share({ title: "Peças e serviços - " + dados.placa, text: "Segue o PDF de peças e serviços.", files: [arquivo] });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url; link.download = nome;
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        alert("O compartilhamento de arquivos não está disponível neste navegador. O PDF foi baixado; anexe-o no WhatsApp ou em outro aplicativo.");
-      }
-    } catch (e) {
-      if (e.name !== "AbortError") {
-        console.error("Falha ao gerar/compartilhar PDF:", e);
-        alert("Não foi possível gerar ou compartilhar o PDF. Tente novamente ou use Imprimir / salvar PDF.");
-      }
+      return { blob, file: arquivo, nome, placa: dados.placa };
     } finally {
       area.remove();
     }

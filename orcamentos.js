@@ -50,6 +50,12 @@
     }
   };
 
+  window.abrirHistoricoFastCar = function () {
+    document.getElementById("telaInicialFastCar").style.display = "none";
+    document.querySelector(".tabs").style.display = "flex";
+    switchTab("historico");
+  };
+
   window.voltarInicioFastCar = function () {
     document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
     document.querySelector(".tabs").style.display = "none";

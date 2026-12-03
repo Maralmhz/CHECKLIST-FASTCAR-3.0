@@ -178,7 +178,7 @@ export async function buscarOrcamentosNuvem() {
 
 export async function buscarChecklistsMes(ano, mes, limite = 1000) {
     const { db } = await initFirebase();
-    const { collection, getDocs, query, limit } = await import(
+    const { collection, getDocs } = await import(
         "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
     );
 
@@ -187,7 +187,7 @@ export async function buscarChecklistsMes(ano, mes, limite = 1000) {
     const ref = collection(db, `oficinas/${oficinaId}/checklists/${ano}/${mesFormatado}`);
 
     // Não usar orderBy(data_criacao): documentos antigos sem esse campo também precisam aparecer.
-    const snapshot = await getDocs(query(ref, limit(limite)));
+    const snapshot = await getDocs(ref);
     const checklists = snapshot.docs.map(documento => ({
         id: documento.id,
         ...documento.data()

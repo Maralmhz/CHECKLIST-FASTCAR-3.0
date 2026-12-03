@@ -1194,3 +1194,14 @@ text-align: left;
 .fastcar-start-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:720px;margin:22px auto}.fastcar-start-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:190px;padding:24px 18px;border:1px solid #ddd;border-radius:14px;background:#fff;color:#333;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.07);text-align:center}.fastcar-start-card:hover{border-color:var(--color-primary);transform:translateY(-2px)}.fastcar-start-card strong{font-size:16px}.fastcar-start-card small{font-size:12px;line-height:1.5;color:#666;font-weight:400}.fastcar-budget-meta{padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;border-radius:10px;margin-bottom:18px}.fastcar-copy-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}@media(max-width:600px){.fastcar-start-grid{grid-template-columns:1fr}.fastcar-start-card{min-height:145px}.fastcar-budget-meta .form-row{grid-template-columns:1fr;gap:10px}}
 
 </style>
+/* Histórico FastCar: botões de ação sempre visíveis e adaptáveis */
+#checklistsList .checklist-item { display:flex!important; flex-wrap:wrap!important; gap:12px!important; align-items:center!important; }
+#checklistsList .checklist-info { flex:1 1 220px!important; min-width:0!important; }
+#checklistsList .checklist-actions { display:flex!important; flex:0 0 auto!important; flex-wrap:wrap!important; gap:8px!important; visibility:visible!important; opacity:1!important; }
+#checklistsList .checklist-actions button { display:inline-flex!important; visibility:visible!important; opacity:1!important; min-width:76px!important; min-height:36px!important; align-items:center!important; justify-content:center!important; }
+@media(max-width:600px) {
+ #checklistsList .checklist-item { align-items:stretch!important; }
+ #checklistsList .checklist-info { flex-basis:100%!important; }
+ #checklistsList .checklist-actions { width:100%!important; justify-content:flex-start!important; }
+ #checklistsList .checklist-actions button { flex:1 1 110px!important; }
+}

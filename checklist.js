@@ -332,8 +332,8 @@ function carregarHistorico() {
                 <p>📅 ${dataFormatada} às ${horaFormatada} | 👤 ${item.nome_cliente || 'Cliente não inf.'}</p>
             </div>
             <div class="checklist-actions">
-                <button class="btn-small btn-secondary" onclick="carregarChecklist(${item.id})">✏️ Editar</button>
-                <button class="btn-small btn-danger" onclick="excluirChecklist(${item.id})">🗑️</button>
+                <button class="btn-small btn-secondary" onclick="carregarChecklist(${JSON.stringify(String(item.id))})">✏️ Editar</button>
+                <button class="btn-small btn-danger" onclick="excluirChecklist(${JSON.stringify(String(item.id))})">🗑️</button>
             </div>
         `;
         listaDiv.appendChild(card);
@@ -342,7 +342,7 @@ function carregarHistorico() {
 
 function carregarChecklist(id) {
     const checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
-    const item = checklists.find(c => c.id === id);
+    const item = checklists.find(c => String(c.id) === String(id));
 
     if (!item) return;
 
@@ -387,7 +387,7 @@ function marcarCheckbox(name, value) {
 function excluirChecklist(id) {
     if (confirm("Tem certeza que deseja excluir este checklist?")) {
         let checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
-        checklists = checklists.filter(c => c.id !== id);
+        checklists = checklists.filter(c => String(c.id) !== String(id));
         localStorage.setItem('checklists', JSON.stringify(checklists));
         carregarHistorico();
     }

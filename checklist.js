@@ -17,47 +17,52 @@ async function salvarComFirebase(checklistData) {
 // FUNÇÃO OTIMIZADA - Busca apenas o mês atual (mais rápido e econômico)
 async function sincronizarChecklists() {
     const btn = document.getElementById('btnSync');
-    const txtOriginal = btn.textContent;
-    btn.textContent = '⏳ Conectando...';
-    btn.disabled = true;
+    const textoOriginal = btn?.textContent || '🔄 Sincronizar histórico completo';
+    if (btn) { btn.textContent = '⏳ Buscando todos os registros...'; btn.disabled = true; }
 
     try {
         const modulo = await import('./firebase_app.js');
-        
-        // NOVO: Busca apenas o mês atual (economiza leituras!)
-        if (modulo && modulo.buscarChecklistsMesAtual) {
-            btn.textContent = '⏳ Baixando mês atual...';
-            const dadosNuvem = await modulo.buscarChecklistsMesAtual();
-            
-            if (dadosNuvem.length > 0) {
-                let local = JSON.parse(localStorage.getItem('checklists') || '[]');
-                const idsLocais = new Set(local.map(c => c.id));
-                
-                let novos = 0;
-                dadosNuvem.forEach(item => {
-                    if (!idsLocais.has(item.id)) {
-                        local.push(item);
-                        novos++;
-                    }
-                });
+        if (typeof modulo.buscarChecklistsNuvem !== 'function') {
+            throw new Error('A função de consulta completa do Firebase não está disponível.');
+        }
 
-                localStorage.setItem('checklists', JSON.stringify(local));
-                carregarHistorico();
-                
-                const hoje = new Date();
-                const mesNome = hoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-                alert(`✅ Sincronização concluída!\n\n${novos} novos checklists de ${mesNome}\nTotal na nuvem: ${dadosNuvem.length}`);
-            } else {
-                const mesAtual = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-                alert(`📭 Nenhum checklist encontrado em ${mesAtual}.`);
+        const dadosNuvem = await modulo.buscarChecklistsNuvem();
+        const local = JSON.parse(localStorage.getItem('checklists') || '[]');
+        const mapa = new Map(local.map(item => [String(item.id), item]));
+        let novos = 0;
+        let atualizados = 0;
+
+        for (const item of dadosNuvem) {
+            if (!item || item.id === undefined || item.id === null) continue;
+            const id = String(item.id);
+            const existente = mapa.get(id);
+            if (!existente) {
+                mapa.set(id, item);
+                novos++;
+                continue;
+            }
+            const dataLocal = new Date(existente.atualizado_em || existente.updated_at || existente.data_criacao || 0).getTime();
+            const dataNuvem = new Date(item.atualizado_em || item.updated_at || item.data_criacao || 0).getTime();
+            if (dataNuvem >= dataLocal) {
+                mapa.set(id, { ...existente, ...item, id: item.id });
+                if (JSON.stringify(existente) !== JSON.stringify(mapa.get(id))) atualizados++;
             }
         }
+
+        const todos = Array.from(mapa.values()).sort((a,b) =>
+            new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0)
+        );
+        localStorage.setItem('checklists', JSON.stringify(todos));
+        carregarHistorico();
+        alert('✅ Sincronização concluída!\n\nEncontrados na nuvem: ' + dadosNuvem.length +
+              '\nNovos baixados: ' + novos + '\nRegistros atualizados: ' + atualizados +
+              '\nTotal disponível no histórico: ' + todos.length);
     } catch (e) {
-        console.error("Erro sync:", e);
-        alert("❌ Erro ao sincronizar.\n\nDetalhe: " + (e.message || e) + "\n\nVerifique:\n1. Conexão com a Internet\n2. Configuração do Firebase no config.js");
+        console.error('Erro na sincronização completa:', e);
+        alert('❌ Não foi possível carregar o histórico completo da nuvem.\n\n' + (e.message || e) +
+              '\n\nOs registros locais foram preservados.');
     } finally {
-        btn.textContent = txtOriginal;
-        btn.disabled = false;
+        if (btn) { btn.textContent = textoOriginal; btn.disabled = false; }
     }
 }
 
@@ -306,38 +311,68 @@ const checklist = {
     switchTab('historico');
 }
 
-function carregarHistorico() {
+function renderizarListaChecklists(lista) {
     const listaDiv = document.getElementById('checklistsList');
     const emptyMsg = document.getElementById('emptyMessage');
-    const checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
+    if (!listaDiv || !emptyMsg) return;
 
     listaDiv.innerHTML = '';
+    emptyMsg.style.display = lista.length ? 'none' : 'block';
 
-    if (checklists.length === 0) {
-        emptyMsg.style.display = 'block';
-        return;
-    } else {
-        emptyMsg.style.display = 'none';
-    }
-
-    checklists.slice().reverse().forEach(item => {
-        const dataFormatada = new Date(item.data_criacao).toLocaleDateString('pt-BR');
-        const horaFormatada = new Date(item.data_criacao).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-
+    lista.slice().sort((a, b) =>
+        new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0)
+    ).forEach(item => {
         const card = document.createElement('div');
         card.className = 'checklist-item';
-        card.innerHTML = `
-            <div class="checklist-info">
-                <h4>${(item.placa || '').toUpperCase()} - ${item.modelo || 'Modelo não inf.'}</h4>
-                <p>📅 ${dataFormatada} às ${horaFormatada} | 👤 ${item.nome_cliente || 'Cliente não inf.'}</p>
-            </div>
-            <div class="checklist-actions">
-                <button class="btn-small btn-secondary" onclick="carregarChecklist(${JSON.stringify(String(item.id))})">✏️ Editar</button>
-                <button class="btn-small btn-danger" onclick="excluirChecklist(${JSON.stringify(String(item.id))})">🗑️</button>
-            </div>
-        `;
+
+        const info = document.createElement('div');
+        info.className = 'checklist-info';
+        const titulo = document.createElement('h4');
+        titulo.textContent = (item.placa || 'SEM PLACA').toUpperCase() + ' - ' + (item.modelo || 'Modelo não informado');
+        const detalhe = document.createElement('p');
+        const data = item.data_criacao ? new Date(item.data_criacao) : null;
+        const dataTexto = data && !Number.isNaN(data.getTime())
+            ? data.toLocaleDateString('pt-BR') + ' às ' + data.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})
+            : 'Data não informada';
+        detalhe.textContent = '📅 ' + dataTexto + ' | 👤 ' + (item.nome_cliente || item.nomecliente || 'Cliente não informado');
+        info.append(titulo, detalhe);
+
+        const actions = document.createElement('div');
+        actions.className = 'checklist-actions';
+        actions.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;';
+
+        const editar = document.createElement('button');
+        editar.type = 'button';
+        editar.className = 'btn-small btn-secondary';
+        editar.textContent = '✏️ Editar';
+        editar.setAttribute('aria-label', 'Editar checklist ' + (item.placa || item.id));
+        editar.style.cssText = 'display:inline-flex!important;visibility:visible!important;opacity:1!important;min-width:76px;min-height:36px;align-items:center;justify-content:center;';
+        editar.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            carregarChecklist(String(item.id));
+        });
+
+        const excluir = document.createElement('button');
+        excluir.type = 'button';
+        excluir.className = 'btn-small btn-danger';
+        excluir.textContent = '🗑️ Excluir';
+        excluir.style.cssText = 'display:inline-flex!important;visibility:visible!important;opacity:1!important;min-width:76px;min-height:36px;align-items:center;justify-content:center;';
+        excluir.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            excluirChecklist(String(item.id));
+        });
+
+        actions.append(editar, excluir);
+        card.append(info, actions);
         listaDiv.appendChild(card);
     });
+}
+
+function carregarHistorico() {
+    const checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
+    renderizarListaChecklists(checklists);
 }
 
 function carregarChecklist(id) {
@@ -394,43 +429,16 @@ function excluirChecklist(id) {
 }
 
 function filtrarChecklists() {
-    const termo = document.getElementById('searchInput').value.toLowerCase();
+    const termo = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
     const checklists = JSON.parse(localStorage.getItem('checklists') || '[]');
-    const listaDiv = document.getElementById('checklistsList');
-    const emptyMsg = document.getElementById('emptyMessage');
-
-    listaDiv.innerHTML = '';
-
     const filtrados = checklists.filter(item => {
-        const texto = ((item.placa || '') + ' ' + (item.modelo || '') + ' ' + (item.nome_cliente || '')).toLowerCase();
+        const texto = [
+            item.placa, item.modelo, item.nome_cliente, item.nomecliente,
+            item.cpfcnpj, item.cpf_cnpj
+        ].filter(Boolean).join(' ').toLowerCase();
         return texto.includes(termo);
     });
-
-    if (!filtrados.length) {
-        emptyMsg.style.display = 'block';
-        return;
-    } else {
-        emptyMsg.style.display = 'none';
-    }
-
-    filtrados.slice().reverse().forEach(item => {
-        const dataFormatada = new Date(item.data_criacao).toLocaleDateString('pt-BR');
-        const horaFormatada = new Date(item.data_criacao).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-
-        const card = document.createElement('div');
-        card.className = 'checklist-item';
-        card.innerHTML = `
-            <div class="checklist-info">
-                <h4>${(item.placa || '').toUpperCase()} - ${item.modelo || 'Modelo não inf.'}</h4>
-                <p>📅 ${dataFormatada} às ${horaFormatada} | 👤 ${item.nome_cliente || 'Cliente não inf.'}</p>
-            </div>
-            <div class="checklist-actions">
-                <button class="btn-small btn-secondary" onclick="carregarChecklist(${item.id})">✏️ Editar</button>
-                <button class="btn-small btn-danger" onclick="excluirChecklist(${item.id})">🗑️</button>
-            </div>
-        `;
-        listaDiv.appendChild(card);
-    });
+    renderizarListaChecklists(filtrados);
 }
 
 function ordenarChecklists() {

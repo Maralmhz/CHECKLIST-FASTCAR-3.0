@@ -1877,3 +1877,15 @@ text-align: left;
 }
 
 </style>
+
+/* Histórico FastCar: botões de ação sempre visíveis e adaptáveis */
+#checklistsList .checklist-item { display:flex!important; flex-wrap:wrap!important; gap:12px!important; align-items:center!important; }
+#checklistsList .checklist-info { flex:1 1 220px!important; min-width:0!important; }
+#checklistsList .checklist-actions { display:flex!important; flex:0 0 auto!important; flex-wrap:wrap!important; gap:8px!important; visibility:visible!important; opacity:1!important; }
+#checklistsList .checklist-actions button { display:inline-flex!important; visibility:visible!important; opacity:1!important; min-width:76px!important; min-height:36px!important; align-items:center!important; justify-content:center!important; }
+@media(max-width:600px) {
+ #checklistsList .checklist-item { align-items:stretch!important; }
+ #checklistsList .checklist-info { flex-basis:100%!important; }
+ #checklistsList .checklist-actions { width:100%!important; justify-content:flex-start!important; }
+ #checklistsList .checklist-actions button { flex:1 1 110px!important; }
+}

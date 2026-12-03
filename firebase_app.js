@@ -176,22 +176,21 @@ export async function buscarOrcamentosNuvem() {
     return Array.from(map.values());
 }
 
-export async function buscarChecklistsMes(ano, mes, limite = 20) {
+export async function buscarChecklistsMes(ano, mes, limite = 1000) {
     const { db } = await initFirebase();
-    const { collection, getDocs, query, orderBy, limit } = await import(
+    const { collection, getDocs, query, limit } = await import(
         "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
     );
 
     const oficinaId = getOficinaId();
     const mesFormatado = String(mes).padStart(2, "0");
-
     const ref = collection(db, `oficinas/${oficinaId}/checklists/${ano}/${mesFormatado}`);
-    const q = query(ref, orderBy("data_criacao", "desc"), limit(limite));
 
-    const snapshot = await getDocs(q);
-    const checklists = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
+    // Não usar orderBy(data_criacao): documentos antigos sem esse campo também precisam aparecer.
+    const snapshot = await getDocs(query(ref, limit(limite)));
+    const checklists = snapshot.docs.map(documento => ({
+        id: documento.id,
+        ...documento.data()
     }));
 
     console.log(`☁️ ${checklists.length} checklists ${ano}/${mesFormatado}`);
@@ -220,22 +219,30 @@ export async function salvarNoFirebase(checklist) {
 
 export async function buscarChecklistsNuvem() {
     const agora = new Date();
-    const periodos = [
-        { ano: agora.getFullYear(), mes: agora.getMonth() + 1 },
-        { ano: new Date(agora.getFullYear(), agora.getMonth() - 1, 1).getFullYear(), mes: new Date(agora.getFullYear(), agora.getMonth() - 1, 1).getMonth() + 1 }
-    ];
+    const anoInicial = 2018;
+    const periodos = [];
+    for (let ano = anoInicial; ano <= agora.getFullYear(); ano++) {
+        const ultimoMes = ano === agora.getFullYear() ? agora.getMonth() + 1 : 12;
+        for (let mes = 1; mes <= ultimoMes; mes++) periodos.push({ ano, mes });
+    }
 
-    const listas = await Promise.all(
-        periodos.map(({ ano, mes }) => buscarChecklistsMes(ano, mes, 100))
-    );
+    // Consulta em pequenos lotes para evitar abrir dezenas de leituras simultâneas.
+    const resultados = [];
+    for (let i = 0; i < periodos.length; i += 6) {
+        const lote = periodos.slice(i, i + 6);
+        const listas = await Promise.all(
+            lote.map(({ ano, mes }) => buscarChecklistsMes(ano, mes, 1000))
+        );
+        resultados.push(...listas.flat());
+    }
 
     const mapa = new Map();
-    listas.flat().forEach((item) => {
-        if (!item?.id) return;
+    resultados.forEach(item => {
+        if (item?.id === undefined || item?.id === null) return;
         mapa.set(String(item.id), item);
     });
 
     return Array.from(mapa.values()).sort((a, b) =>
-        new Date(b.data_criacao || 0) - new Date(a.data_criacao || 0)
+        new Date(b.data_criacao || b.criado_em || 0) - new Date(a.data_criacao || a.criado_em || 0)
     );
 }
